@@ -138,6 +138,10 @@
 
         <!-- Quick Handbook & Audio Buttons -->
         <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="btn-hud-author" class="glass-panel hover:border-sky-400/70 text-sky-300 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition cursor-pointer" title="ข้อมูลผู้จัดทำและโครงงานวิจัย">
+                <span>👤</span>
+                <span class="hidden sm:inline">ผู้จัดทำ</span>
+            </button>
             <button id="btn-open-manual" class="glass-panel hover:border-amber-400/70 text-amber-300 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition cursor-pointer">
                 <span>📖</span>
                 <span>คู่มือ (5 หน้า)</span>
@@ -284,9 +288,173 @@
                 </div>
             </div>
 
-            <button id="btn-start-game" class="btn-retro w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-lg tracking-wide shadow-xl shadow-emerald-950/60 cursor-pointer">
-                ▶ เข้าประจำการ (START SHIFT)
-            </button>
+            <div class="space-y-2 pt-1">
+                <button id="btn-start-game" class="btn-retro w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-lg tracking-wide shadow-xl shadow-emerald-950/60 cursor-pointer">
+                    ▶ เข้าประจำการ (START SHIFT)
+                </button>
+                <div class="flex items-center gap-2">
+                    <button id="btn-start-author" class="btn-retro flex-1 py-3 px-4 rounded-2xl bg-slate-900/95 hover:bg-slate-800 text-sky-300 hover:text-white border border-sky-500/40 hover:border-sky-400 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition shadow-lg">
+                        <span>👤 ข้อมูลผู้จัดทำ & โครงงานวิจัย</span>
+                    </button>
+                    <a href="author.html" class="btn-retro py-3 px-4 rounded-2xl bg-slate-900/95 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700 hover:border-sky-400/50 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer transition shadow-lg" title="เปิดหน้าผู้จัดทำแบบเต็มหน้า (Full Page View)">
+                        <span>เปิดหน้าเต็ม</span>
+                        <span class="text-xs">↗</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AUTHOR & RESEARCH INFO MODAL -->
+    <div id="author-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
+        <div class="glass-panel max-w-2xl w-full max-h-[92vh] flex flex-col rounded-3xl border-sky-500/50 overflow-hidden shadow-2xl my-auto animate-fade-in">
+            <!-- Modal Header -->
+            <div class="p-4 sm:p-5 bg-gradient-to-r from-sky-950/70 via-slate-900/90 to-emerald-950/60 border-b border-sky-500/30 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-xl shadow-inner shrink-0">
+                        🎓
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[10px] font-mono-code uppercase px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/30 font-semibold">Undergraduate Senior Project</span>
+                            <span class="text-[10px] font-mono-code text-slate-400 hidden sm:inline">| นวัตกรรมการศึกษา</span>
+                        </div>
+                        <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-1.5 mt-0.5">
+                            ข้อมูลผู้จัดทำ & รายละเอียดโครงงานวิจัย
+                        </h2>
+                    </div>
+                </div>
+                <button id="btn-close-author" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center font-bold cursor-pointer transition">✕</button>
+            </div>
+
+            <!-- Modal Body Content -->
+            <div class="p-5 sm:p-6 overflow-y-auto space-y-5 text-sm">
+                <!-- Profile Section with Image & Key Info -->
+                <div class="flex flex-col sm:flex-row items-center sm:items-start gap-5 p-4 rounded-2xl bg-gradient-to-br from-slate-900/90 to-slate-950/95 border border-sky-500/30">
+                    <div class="relative shrink-0">
+                        <div class="w-28 h-36 sm:w-32 sm:h-40 rounded-2xl overflow-hidden border-2 border-sky-400/60 shadow-xl shadow-sky-950/50 relative bg-slate-900">
+                            <img src="assets/IMG_3563.jpeg" alt="นางสาว มุทิตา สารคร" class="w-full h-full object-cover object-center" />
+                        </div>
+                        <div class="absolute -bottom-2 -right-2 bg-emerald-500 text-slate-950 text-[10px] font-mono-code font-bold px-2 py-0.5 rounded-full shadow-lg">
+                            RESEARCHER
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 text-center sm:text-left flex-1">
+                        <div>
+                            <span class="text-[11px] text-sky-400 font-mono-code uppercase tracking-wider block">ผู้จัดทำโครงงาน (Researcher)</span>
+                            <h3 class="text-xl font-bold text-white tracking-wide">นางสาว มุทิตา สารคร</h3>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
+                            <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800 text-left">
+                                <span class="text-slate-400 block text-[11px]">รหัสนักศึกษา:</span>
+                                <span class="text-amber-300 font-bold font-mono-code text-sm">664402027</span>
+                            </div>
+                            <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800 text-left">
+                                <span class="text-slate-400 block text-[11px]">ประเภทผลงาน:</span>
+                                <span class="text-emerald-400 font-semibold">โปรเจคจบ (วิจัยปริญญาตรี)</span>
+                            </div>
+                        </div>
+                        <div class="space-y-1 text-xs pt-1 text-left">
+                            <div class="text-slate-300">
+                                <span class="text-slate-400">สาขาวิชา:</span> <span class="text-sky-300 font-semibold">สาขาคอมพิวเตอร์ศึกษา</span>
+                            </div>
+                            <div class="text-slate-300">
+                                <span class="text-slate-400">คณะ:</span> <span class="text-sky-300 font-semibold">คณะครุศาสตร์และการพัฒนามนุษย์</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Research Title Card -->
+                <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-base">📑</span>
+                        <span class="text-xs font-bold text-amber-300 uppercase tracking-wider font-mono-code">หัวข้องานวิจัย (RESEARCH TITLE)</span>
+                    </div>
+                    <p class="text-base font-semibold text-white leading-relaxed">
+                        "การพัฒนาสภาพแวดล้อมการเรียนรู้ดิจิทัลแบบเกมมิฟิเคชันเพื่อส่งเสริมการคิดเชิงอัลกอริทึม สำหรับนักเรียนชั้นประถมศึกษาปีที่ 5"
+                    </p>
+                    <p class="text-xs text-amber-200/80 italic font-mono-code">
+                        The Development of a Gamified Digital Learning Environment to Enhance Algorithmic Thinking for Grade 5 Students
+                    </p>
+                </div>
+
+                <!-- 4 Pillars of Algorithmic Thinking in Game -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-emerald-400 tracking-wide uppercase font-mono-code flex items-center gap-1.5">
+                            <span>🧠</span> การส่งเสริมการคิดเชิงอัลกอริทึมผ่านเกม (Algorithmic Thinking Framework)
+                        </span>
+                        <span class="text-[11px] text-slate-400 font-mono-code">ระดับชั้น ป.5</span>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+                            <div class="flex items-center gap-1.5 text-sky-400 font-bold">
+                                <span>1.</span> การแยกย่อยปัญหา (Decomposition)
+                            </div>
+                            <p class="text-slate-300 text-[11px] leading-relaxed">
+                                ผู้เรียนแยกองค์ประกอบของข้อมูลนำเข้า (Input Data): ตรวจสอบชื่อผู้ส่ง, URL โดเมน, ชนิดไฟล์แนบ, และเนื้อหาคำขอแยกส่วนกันอย่างเป็นระบบ
+                            </p>
+                        </div>
+
+                        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+                            <div class="flex items-center gap-1.5 text-amber-400 font-bold">
+                                <span>2.</span> การหารูปแบบ (Pattern Recognition)
+                            </div>
+                            <p class="text-slate-300 text-[11px] leading-relaxed">
+                                วิเคราะห์แพทเทิร์นพฤติกรรมมิจฉาชีพ: คำพูดข่มขู่เร่งเร้า, การขอรหัส OTP, โดเมนสะกดคำผิด (Typosquatting), หรือสแกนพบโครงข่าย AI Deepfake
+                            </p>
+                        </div>
+
+                        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+                            <div class="flex items-center gap-1.5 text-indigo-400 font-bold">
+                                <span>3.</span> การคิดเชิงนามธรรม (Abstraction)
+                            </div>
+                            <p class="text-slate-300 text-[11px] leading-relaxed">
+                                คัดกรองสิ่งรบกวนหรืออุบายหลอกล่อ (เงินรางวัล/ข้ออ้างฉุกเฉิน) และมุ่งเน้นไปที่คุณสมบัติความปลอดภัยของระบบ (Integrity) ตามเกณฑ์ความปลอดภัย
+                            </p>
+                        </div>
+
+                        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
+                            <div class="flex items-center gap-1.5 text-emerald-400 font-bold">
+                                <span>4.</span> การออกแบบขั้นตอนวิธี (Algorithm Design)
+                            </div>
+                            <p class="text-slate-300 text-[11px] leading-relaxed">
+                                ปฏิบัติตามลำดับขั้นตอนการตัดสินใจแบบเงื่อนไข (If-Then-Else): ซักถาม [1,2,3] → ส่องไฟ UV [D] → เทียบคู่มือ [A] → สรุปผล [ALLOW / BLOCK]
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pedagogical Objectives & Gamification -->
+                <div class="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/90 space-y-2 text-xs">
+                    <div class="font-bold text-sky-300 flex items-center gap-1.5">
+                        <span>🎯</span> วัตถุประสงค์ของสภาพแวดล้อมการเรียนรู้ดิจิทัล (Learning Environment Objectives)
+                    </div>
+                    <ul class="list-disc list-inside space-y-1 text-slate-300 text-[11px] leading-relaxed">
+                        <li>เพื่อสร้างสภาพแวดล้อมการเรียนรู้แบบ 3D Interactive Simulation ที่กระตุ้นความสนใจและการมีส่วนร่วมของผู้เรียนชั้นประถมศึกษาปีที่ 5</li>
+                        <li>เพื่อเสริมสร้างทักษะความฉลาดทางดิจิทัล (Digital Intelligence) และความรู้เท่าทันภัยคุกคามทางไซเบอร์ในชีวิตประจำวัน</li>
+                        <li>เพื่อประเมินและพัฒนาความสามารถในการคิดเชิงอัลกอริทึมอย่างเป็นรูปธรรม ผ่านสถานการณ์จำลอง (Scenario-based Assessment)</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="p-4 bg-slate-900/95 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div class="text-[11px] text-slate-400 font-mono-code">
+                    สาขาคอมพิวเตอร์ศึกษา คณะครุศาสตร์และการพัฒนามนุษย์
+                </div>
+                <div class="flex items-center gap-2">
+                    <a href="author.html" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold text-xs border border-sky-500/30 transition">
+                        หน้าผู้จัดทำแบบเต็ม ↗
+                    </a>
+                    <button id="btn-close-author-bottom" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer transition">
+                        ปิดหน้าต่าง / กลับสู่ระบบ
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -381,9 +549,19 @@
 
             <p id="gameover-summary" class="text-sm text-slate-300 leading-relaxed"></p>
 
-            <button id="btn-restart-game" class="btn-retro w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-lg cursor-pointer">
-                ↻ เล่นใหม่อีกครั้ง (สุ่มเคสใหม่ทั้งหมด)
-            </button>
+            <div class="space-y-2 pt-1">
+                <button id="btn-restart-game" class="btn-retro w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-lg cursor-pointer shadow-lg shadow-emerald-950/50">
+                    ↻ เล่นใหม่อีกครั้ง (สุ่มเคสใหม่ทั้งหมด)
+                </button>
+                <div class="flex items-center gap-2">
+                    <button id="btn-gameover-author" class="btn-retro flex-1 py-3 px-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800 text-sky-300 hover:text-white border border-sky-500/40 font-bold text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-2 transition">
+                        <span>👤 ข้อมูลผู้จัดทำ & โครงงานวิจัย</span>
+                    </button>
+                    <a href="author.html" class="btn-retro py-3 px-4 rounded-2xl bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700 font-bold text-xs sm:text-sm cursor-pointer flex items-center justify-center gap-1 transition">
+                        <span>หน้าเต็ม ↗</span>
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1963,6 +2141,23 @@
             modal.classList.remove('flex');
         }
 
+        function openAuthorModal() {
+            sfx.playClick(620);
+            const modal = document.getElementById('author-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        function closeAuthorModal() {
+            const modal = document.getElementById('author-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
         // Bind UI Controls
         document.getElementById('btn-start-game').addEventListener('click', startGame);
         document.getElementById('btn-restart-game').addEventListener('click', startGame);
@@ -1973,6 +2168,26 @@
         document.getElementById('btn-uv-scan').addEventListener('click', toggleUVScanner);
         document.getElementById('hud-btn-allow').addEventListener('click', () => handleDecision(true));
         document.getElementById('hud-btn-block').addEventListener('click', () => handleDecision(false));
+
+        // Author Modal Bindings
+        document.getElementById('btn-hud-author')?.addEventListener('click', openAuthorModal);
+        document.getElementById('btn-start-author')?.addEventListener('click', openAuthorModal);
+        document.getElementById('btn-gameover-author')?.addEventListener('click', openAuthorModal);
+        document.getElementById('btn-close-author')?.addEventListener('click', closeAuthorModal);
+        document.getElementById('btn-close-author-bottom')?.addEventListener('click', closeAuthorModal);
+        document.getElementById('author-modal')?.addEventListener('click', (e) => {
+            if (e.target.id === 'author-modal') closeAuthorModal();
+        });
+
+        // Check hash or query param on load
+        if (window.location.hash === '#author' || window.location.search.includes('author')) {
+            setTimeout(openAuthorModal, 250);
+        }
+        window.addEventListener('hashchange', () => {
+            if (window.location.hash === '#author') {
+                openAuthorModal();
+            }
+        });
 
         document.querySelectorAll('.interrogate-btn').forEach(btn => {
             btn.addEventListener('click', () => {
