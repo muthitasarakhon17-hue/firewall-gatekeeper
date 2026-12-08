@@ -1,0 +1,2140 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THE FIREWALL GATEKEEPER | ผู้เฝ้าประตูดิจิทัล</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --crt-green: #00ff66;
+            --crt-amber: #ffb000;
+            --crt-red: #ff2a4b;
+            --crt-blue: #00d2ff;
+        }
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #040609;
+            font-family: 'IBM Plex Sans Thai', sans-serif;
+            color: #e2e8f0;
+        }
+        .font-mono-code {
+            font-family: 'JetBrains Mono', 'IBM Plex Sans Thai', monospace;
+        }
+        .crt-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+            background: 
+                radial-gradient(circle at center, transparent 55%, rgba(0, 0, 0, 0.85) 100%),
+                linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+            background-size: 100% 100%, 100% 4px;
+            transition: box-shadow 0.3s ease;
+        }
+        .crt-danger-pulse {
+            box-shadow: inset 0 0 95px rgba(244, 63, 94, 0.5);
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            cursor: crosshair;
+        }
+        .glass-panel {
+            background: rgba(9, 14, 21, 0.92);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), inset 0 0 20px rgba(0, 255, 102, 0.04);
+        }
+        .btn-retro {
+            transition: all 0.14s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-retro:active:not(:disabled) {
+            transform: translateY(2px);
+        }
+        .btn-retro:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+        }
+        @keyframes glitchText {
+            0%, 100% { transform: translate(0); }
+            25% { transform: translate(-2px, 1px); }
+            50% { transform: translate(2px, -1px); }
+            75% { transform: translate(-1px, -1px); }
+        }
+        .glitch-active {
+            animation: glitchText 0.22s infinite;
+            color: #fb7185 !important;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.8);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D WebGL Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- CRT Vignette & Scanline Filter -->
+    <div id="crt-overlay" class="crt-overlay"></div>
+
+    <!-- Top Status HUD Bar -->
+    <header id="hud-bar" class="fixed top-0 left-0 right-0 z-30 p-2.5 sm:p-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none hidden">
+        <div class="flex items-center gap-2 sm:gap-3 pointer-events-auto">
+            <div class="glass-panel px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl flex items-center gap-2.5 sm:gap-3.5">
+                <div>
+                    <div class="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-mono-code">INTEGRITY</div>
+                    <div id="integrity-hearts" class="flex items-center gap-1 mt-0.5 text-base sm:text-lg"></div>
+                </div>
+                <div class="h-7 w-px bg-slate-700/80"></div>
+                <div>
+                    <div class="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-mono-code">CASE</div>
+                    <div id="shift-counter" class="text-xs sm:text-sm font-bold text-emerald-400 font-mono-code">1 / 7</div>
+                </div>
+                <div class="h-7 w-px bg-slate-700/80"></div>
+                <div>
+                    <div class="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-mono-code">TIMER</div>
+                    <div id="timer-display" class="text-xs sm:text-sm font-bold text-amber-300 font-mono-code">65s</div>
+                </div>
+                <div class="h-7 w-px bg-slate-700/80"></div>
+                <div>
+                    <div class="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-400 font-mono-code">SCORE</div>
+                    <div id="score-display" class="text-xs sm:text-sm font-bold text-sky-400 font-mono-code">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contextual Hint Pill -->
+        <div id="interaction-hint" class="hidden xl:flex items-center gap-2 glass-panel px-4 py-2 rounded-full text-xs text-emerald-300 border-emerald-500/30">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            <span id="hint-text">ซักถามผู้มาเยือน เช็กจอ CRT ส่องไฟ UV [D] และเทียบคู่มือ [A] ก่อนตัดสินใจ</span>
+        </div>
+
+        <!-- Quick Handbook & Audio Buttons -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="btn-open-manual" class="glass-panel hover:border-amber-400/70 text-amber-300 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition cursor-pointer">
+                <span>📖</span>
+                <span>คู่มือ (5 หน้า)</span>
+            </button>
+            <button id="btn-toggle-audio" class="glass-panel hover:border-sky-400/70 text-slate-200 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer" title="เปิด/ปิดเสียง">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- INTERROGATION DIALOGUE PANEL (Left Side) -->
+    <aside id="interrogation-panel" class="fixed left-3 sm:left-4 top-[72px] sm:top-[82px] z-30 w-[94%] sm:w-[375px] max-w-[94vw] pointer-events-none hidden">
+        <div class="glass-panel p-3.5 sm:p-4 rounded-2xl border-sky-500/35 pointer-events-auto space-y-2.5 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+                    <span class="text-xs font-bold text-sky-300 tracking-wide">INTERCOM // ซักถามจับพิรุธ</span>
+                </div>
+                <span id="questions-left-badge" class="text-[11px] font-mono-code px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                    ซักถามได้: 3/3 ครั้ง
+                </span>
+            </div>
+
+            <!-- Visitor Statement & Reply Box -->
+            <div class="bg-slate-950/90 border border-slate-800/90 rounded-xl p-2.5 space-y-1.5 max-h-[150px] overflow-y-auto">
+                <div class="text-[11px] font-bold text-emerald-400" id="speaker-name-tag">ผู้มาเยือน:</div>
+                <p id="visitor-dialogue-text" class="text-xs sm:text-[13px] text-slate-100 leading-relaxed">"..."</p>
+                <div id="interrogation-reply-box" class="hidden pt-1.5 mt-1.5 border-t border-slate-800/80">
+                    <div class="text-[10px] font-mono-code text-amber-400 uppercase" id="reply-label">คำตอบจากการซักถาม:</div>
+                    <p id="interrogation-reply-text" class="text-xs sm:text-[13px] text-amber-100 leading-relaxed mt-0.5"></p>
+                </div>
+            </div>
+
+            <!-- 3 Tailored Investigative Questions -->
+            <div class="space-y-1.5">
+                <div class="text-[10px] text-slate-400 font-medium">เลือกคำถามเฉพาะทางเพื่อจับพิรุธ:</div>
+                <button data-q="0" id="q-btn-0" class="interrogate-btn btn-retro w-full text-left px-2.5 py-2 rounded-xl bg-slate-900/95 hover:bg-sky-950/80 border border-slate-700/80 hover:border-sky-400/50 text-[11px] sm:text-xs text-slate-200 transition flex items-start gap-2 cursor-pointer">
+                    <span class="text-sky-400 font-bold shrink-0">[1]</span>
+                    <span id="q-text-0">คำถามที่ 1</span>
+                </button>
+                <button data-q="1" id="q-btn-1" class="interrogate-btn btn-retro w-full text-left px-2.5 py-2 rounded-xl bg-slate-900/95 hover:bg-sky-950/80 border border-slate-700/80 hover:border-sky-400/50 text-[11px] sm:text-xs text-slate-200 transition flex items-start gap-2 cursor-pointer">
+                    <span class="text-amber-400 font-bold shrink-0">[2]</span>
+                    <span id="q-text-1">คำถามที่ 2</span>
+                </button>
+                <button data-q="2" id="q-btn-2" class="interrogate-btn btn-retro w-full text-left px-2.5 py-2 rounded-xl bg-slate-900/95 hover:bg-sky-950/80 border border-slate-700/80 hover:border-sky-400/50 text-[11px] sm:text-xs text-slate-200 transition flex items-start gap-2 cursor-pointer">
+                    <span class="text-emerald-400 font-bold shrink-0">[3]</span>
+                    <span id="q-text-2">คำถามที่ 3</span>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- CRT PACKET INSPECTOR FLOATING CARD (Right Side - Always Accessible) -->
+    <aside id="crt-side-panel" class="fixed right-3 sm:right-4 top-[72px] sm:top-[82px] z-30 w-[94%] sm:w-[340px] max-w-[94vw] pointer-events-none hidden lg:block">
+        <div class="glass-panel p-3.5 rounded-2xl border-emerald-500/35 pointer-events-auto space-y-2 shadow-2xl font-mono-code">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+                <span class="text-xs font-bold text-emerald-400">🖥️ PACKET METADATA</span>
+                <span id="crt-wave-tag" class="text-[10px] text-slate-400">WAVE #1</span>
+            </div>
+            <div class="space-y-1.5 text-xs">
+                <div>
+                    <span class="text-slate-400 text-[10px] block">ผู้ส่ง / บทบาท (SENDER & ROLE):</span>
+                    <span id="meta-sender" class="text-white font-semibold font-sans">...</span>
+                </div>
+                <div>
+                    <span class="text-slate-400 text-[10px] block">ลิงก์ / โดเมน (ORIGIN URL):</span>
+                    <span id="meta-domain" class="text-sky-400 font-bold break-all">...</span>
+                </div>
+                <div>
+                    <span class="text-slate-400 text-[10px] block">ไฟล์แนบ / สิทธิ์ที่ขอ (PAYLOAD):</span>
+                    <span id="meta-file" class="text-amber-300 font-semibold break-all">...</span>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Bottom Camera, UV Scanner & Decision Controls -->
+    <div id="bottom-controls" class="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-30 w-[96%] max-w-4xl pointer-events-none hidden">
+        <div class="glass-panel p-2 rounded-2xl flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 pointer-events-auto border-slate-700/80">
+            <button data-cam="manual" class="cam-btn px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-amber-500/30 flex items-center gap-1 cursor-pointer">
+                <span>[A]</span> <span>คู่มือ</span>
+            </button>
+            <button data-cam="window" class="cam-btn px-2.5 py-2 rounded-xl text-xs font-medium bg-sky-900/70 hover:bg-sky-800 text-sky-200 border border-sky-400/50 flex items-center gap-1 cursor-pointer">
+                <span>[W]</span> <span>กระจกผู้มาเยือน</span>
+            </button>
+            <button data-cam="monitor" class="cam-btn px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-800/90 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 cursor-pointer">
+                <span>[S]</span> <span>จอข้อมูล CRT</span>
+            </button>
+
+            <div class="h-6 w-px bg-slate-700 hidden sm:block"></div>
+
+            <!-- UV / AI Scanner Button -->
+            <button id="btn-uv-scan" class="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-950/90 hover:bg-indigo-900 text-indigo-300 border border-indigo-400/50 flex items-center gap-1.5 transition cursor-pointer">
+                <span>🔦</span> <span>[D] สแกน UV/AI: <span id="uv-status-label">ปิด</span></span>
+            </button>
+
+            <div class="h-6 w-px bg-slate-700 hidden sm:block"></div>
+
+            <!-- ALLOW & BLOCK Decision Buttons -->
+            <button id="hud-btn-allow" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600/95 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/50 transition cursor-pointer">
+                ✓ อนุญาตผ่าน (ALLOW)
+            </button>
+            <button id="hud-btn-block" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-600/95 hover:bg-rose-500 text-white shadow-lg shadow-rose-950/50 transition cursor-pointer">
+                ✕ บล็อกทันที (BLOCK)
+            </button>
+        </div>
+    </div>
+
+    <!-- START SCREEN OVERLAY -->
+    <div id="start-screen" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md">
+        <div class="glass-panel max-w-2xl w-full p-6 sm:p-8 rounded-3xl border-emerald-500/40 text-center space-y-5">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono-code">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>CYBER SECURITY GATEKEEPER // 3D SIMULATION</span>
+            </div>
+
+            <div>
+                <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-white">
+                    THE FIREWALL <span class="text-emerald-400">GATEKEEPER</span>
+                </h1>
+                <p class="text-base sm:text-lg text-amber-300 font-medium mt-1">ผู้เฝ้าประตูดิจิทัล — คัดกรองภัยไซเบอร์และกลโกงออนไลน์</p>
+            </div>
+
+            <p class="text-sm text-slate-300 leading-relaxed">
+                คุณคือเจ้าหน้าที่คัดกรองประจำห้องควบคุมระบบ คอยตรวจสอบผู้ที่ขอเชื่อมต่อเข้ามาในเครือข่าย ทั้ง <span class="text-amber-300 font-semibold">ตำรวจไซเบอร์</span>, <span class="text-pink-300 font-semibold">กิจกรรมแจกเงินแชร์ต่อ</span>, <span class="text-sky-400 font-semibold">ฝ่าย IT / ผู้บริหาร</span> และผู้ใช้งานจริง จงจับพิรุธก่อนกดอนุญาต!
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left text-xs bg-slate-900/90 p-4 rounded-2xl border border-slate-800">
+                <div class="space-y-1">
+                    <div class="text-sky-400 font-bold">1. ซักถามกดดัน 3 คำถาม (Intercom)</div>
+                    <div class="text-slate-400">ถามจี้จุดเฉพาะทาง สังเกตสีหน้าท่าทาง 3D และคำตอบที่ขัดแย้งกัน</div>
+                </div>
+                <div class="space-y-1">
+                    <div class="text-amber-400 font-bold">2. คู่มือความปลอดภัย 5 หมวด [A]</div>
+                    <div class="text-slate-400">เปิดเทียบกฎ Phishing, OTP, มัลแวร์, Deepfake และกลโกงตำรวจปลอม/แชร์ลิงก์</div>
+                </div>
+                <div class="space-y-1">
+                    <div class="text-indigo-400 font-bold">3. ไฟสแกน UV/AI [D] & จอ CRT [S]</div>
+                    <div class="text-slate-400">ส่องหาโครงหน้า AI Deepfake ตราปลอมเรืองแสง และตรวจ URL/นามสกุลไฟล์</div>
+                </div>
+                <div class="space-y-1">
+                    <div class="text-emerald-400 font-bold">4. แยกแยะคนจริง vs มิจฉาชีพ</div>
+                    <div class="text-slate-400">ผู้ใช้งานที่ปลอดภัยต้องกด <span class="text-emerald-400 font-bold">ALLOW</span> ส่วนมิจฉาชีพต้องกด <span class="text-rose-400 font-bold">BLOCK</span></div>
+                </div>
+            </div>
+
+            <button id="btn-start-game" class="btn-retro w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-lg tracking-wide shadow-xl shadow-emerald-950/60 cursor-pointer">
+                ▶ เข้าประจำการ (START SHIFT)
+            </button>
+        </div>
+    </div>
+
+    <!-- 5-PAGE SECURITY HANDBOOK MODAL -->
+    <div id="manual-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="glass-panel max-w-2xl w-full max-h-[88vh] flex flex-col rounded-3xl border-amber-500/40 overflow-hidden">
+            <div class="p-4 sm:p-5 bg-amber-950/35 border-b border-amber-500/30 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">📖</span>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-amber-300">คู่มือความปลอดภัยไซเบอร์ (SECURITY HANDBOOK)</h2>
+                        <p class="text-xs text-slate-400">เปิดพลิกอ่านทั้ง 5 หมวดเพื่อจับผิดมิจฉาชีพและกลโกงออนไลน์</p>
+                    </div>
+                </div>
+                <button id="btn-close-manual" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center font-bold cursor-pointer">✕</button>
+            </div>
+
+            <!-- 5 Page Tabs -->
+            <div class="grid grid-cols-5 gap-1 p-2 bg-slate-950/90 border-b border-slate-800 text-[10px] sm:text-xs font-semibold">
+                <button data-page="0" class="manual-tab-btn py-2 px-1 rounded-xl bg-amber-500 text-slate-950 transition cursor-pointer">1. ลิงก์ & เว็บ</button>
+                <button data-page="1" class="manual-tab-btn py-2 px-1 rounded-xl bg-slate-900 text-slate-300 hover:bg-slate-800 transition cursor-pointer">2. รหัส & OTP</button>
+                <button data-page="2" class="manual-tab-btn py-2 px-1 rounded-xl bg-slate-900 text-slate-300 hover:bg-slate-800 transition cursor-pointer">3. ไฟล์ & สิทธิ์</button>
+                <button data-page="3" class="manual-tab-btn py-2 px-1 rounded-xl bg-slate-900 text-slate-300 hover:bg-slate-800 transition cursor-pointer">4. AI Deepfake</button>
+                <button data-page="4" class="manual-tab-btn py-2 px-1 rounded-xl bg-slate-900 text-slate-300 hover:bg-slate-800 transition cursor-pointer">5. ตำรวจ & แชร์เงิน</button>
+            </div>
+
+            <!-- Handbook Content Area -->
+            <div id="manual-page-content" class="p-5 overflow-y-auto space-y-3.5 text-sm min-h-[285px]"></div>
+
+            <div class="p-4 bg-slate-900/95 border-t border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <button id="btn-manual-prev" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">← หน้าก่อน</button>
+                    <span id="manual-page-indicator" class="text-xs font-mono-code text-amber-300">หน้า 1 / 5</span>
+                    <button id="btn-manual-next" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">หน้าถัดไป →</button>
+                </div>
+                <button id="btn-close-manual-bottom" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer">
+                    ปิดคู่มือ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- EDUCATIONAL DEBRIEF MODAL -->
+    <div id="debrief-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div id="debrief-card" class="glass-panel max-w-xl w-full p-6 rounded-3xl border-2 space-y-4 transform transition-all">
+            <div class="flex items-center gap-3">
+                <div id="debrief-icon" class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl font-bold shrink-0">✓</div>
+                <div>
+                    <div id="debrief-badge" class="text-xs font-mono-code uppercase tracking-wider font-bold">ACCESS BLOCKED</div>
+                    <h3 id="debrief-title" class="text-lg sm:text-xl font-bold text-white">การตัดสินใจถูกต้อง!</h3>
+                </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-900/95 border border-slate-800 space-y-2">
+                <div class="text-xs font-semibold text-rose-400 uppercase tracking-wider">🔍 วิเคราะห์จุดสังเกตในเคสนี้ (Case Analysis):</div>
+                <p id="debrief-explanation" class="text-sm text-slate-200 leading-relaxed"></p>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-emerald-950/35 border border-emerald-500/30 space-y-1">
+                <div class="text-xs font-semibold text-emerald-400 uppercase tracking-wider">🛡️ หลักปฏิบัติที่ถูกต้องบนอินเทอร์เน็ต (Best Practice):</div>
+                <p id="debrief-best-practice" class="text-xs sm:text-sm text-emerald-100 leading-relaxed"></p>
+            </div>
+
+            <button id="btn-next-visitor" class="btn-retro w-full py-3.5 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-base cursor-pointer">
+                เรียกผู้มาเยือนรายถัดไป →
+            </button>
+        </div>
+    </div>
+
+    <!-- END OF SHIFT SUMMARY SCREEN -->
+    <div id="gameover-screen" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/92 backdrop-blur-md">
+        <div class="glass-panel max-w-lg w-full p-6 sm:p-8 rounded-3xl border-sky-500/40 text-center space-y-5">
+            <div id="gameover-badge" class="inline-block px-3.5 py-1 rounded-full text-xs font-mono-code font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                SHIFT COMPLETED
+            </div>
+
+            <div>
+                <h2 id="gameover-title" class="text-2xl sm:text-3xl font-bold text-white">จบกะการทำงาน!</h2>
+                <p id="gameover-rank" class="text-base sm:text-lg font-bold text-amber-400 mt-1">ระดับ: ผู้เชี่ยวชาญด้านความปลอดภัยไซเบอร์</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 bg-slate-900/90 p-4 rounded-2xl border border-slate-800">
+                <div>
+                    <div class="text-xs text-slate-400">คะแนนรวม (SCORE)</div>
+                    <div id="final-score" class="text-2xl font-bold text-sky-400 font-mono-code mt-0.5">0</div>
+                </div>
+                <div>
+                    <div class="text-xs text-slate-400">ความสมบูรณ์ระบบ (INTEGRITY)</div>
+                    <div id="final-integrity" class="text-2xl font-bold text-emerald-400 font-mono-code mt-0.5">3 / 3</div>
+                </div>
+            </div>
+
+            <p id="gameover-summary" class="text-sm text-slate-300 leading-relaxed"></p>
+
+            <button id="btn-restart-game" class="btn-retro w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-lg cursor-pointer">
+                ↻ เล่นใหม่อีกครั้ง (สุ่มเคสใหม่ทั้งหมด)
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================================
+        // 1. PROCEDURAL WEB AUDIO ENGINE
+        // ============================================================================
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.humOsc = null;
+                this.humGain = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                if (this.humGain && this.ctx) {
+                    this.humGain.gain.setValueAtTime(this.muted ? 0 : 0.02, this.ctx.currentTime);
+                }
+                return this.muted;
+            }
+
+            startAmbientHum() {
+                if (this.muted) return;
+                this.init();
+                if (this.humOsc) return;
+                try {
+                    this.humOsc = this.ctx.createOscillator();
+                    this.humGain = this.ctx.createGain();
+                    this.humOsc.type = 'sawtooth';
+                    this.humOsc.frequency.setValueAtTime(52, this.ctx.currentTime);
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(110, this.ctx.currentTime);
+                    this.humGain.gain.setValueAtTime(0.02, this.ctx.currentTime);
+                    this.humOsc.connect(filter);
+                    filter.connect(this.humGain);
+                    this.humGain.connect(this.ctx.destination);
+                    this.humOsc.start();
+                } catch (e) {}
+            }
+
+            playClick(pitch = 600) {
+                if (this.muted) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(pitch, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(120, this.ctx.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.16, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.08);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.08);
+            }
+
+            playShutterSlam() {
+                if (this.muted) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(110, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(32, this.ctx.currentTime + 0.25);
+                gain.gain.setValueAtTime(0.22, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.25);
+            }
+
+            playVoiceBlip(isAgitated = false) {
+                if (this.muted) return;
+                this.init();
+                const count = isAgitated ? 4 : 3;
+                for (let i = 0; i < count; i++) {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = isAgitated ? 'sawtooth' : 'sine';
+                    const start = this.ctx.currentTime + i * 0.055;
+                    const baseFreq = isAgitated ? (145 + Math.random() * 90) : (215 + Math.random() * 55);
+                    osc.frequency.setValueAtTime(baseFreq, start);
+                    gain.gain.setValueAtTime(0.08, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.045);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.045);
+                }
+            }
+
+            playFootstep() {
+                if (this.muted) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(92, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(34, this.ctx.currentTime + 0.14);
+                gain.gain.setValueAtTime(0.14, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.14);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.14);
+            }
+
+            playHeartbeat() {
+                if (this.muted) return;
+                this.init();
+                [0, 0.18].forEach((offset, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    const start = this.ctx.currentTime + offset;
+                    osc.frequency.setValueAtTime(idx === 0 ? 68 : 54, start);
+                    osc.frequency.exponentialRampToValueAtTime(28, start + 0.14);
+                    gain.gain.setValueAtTime(0.22, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.14);
+                });
+            }
+
+            playSuccess() {
+                if (this.muted) return;
+                this.init();
+                [523.25, 659.25, 783.99].forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    const start = this.ctx.currentTime + idx * 0.08;
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.14, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.24);
+                });
+            }
+
+            playAlarm() {
+                if (this.muted) return;
+                this.init();
+                for (let i = 0; i < 2; i++) {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    const start = this.ctx.currentTime + i * 0.18;
+                    osc.frequency.setValueAtTime(195, start);
+                    osc.frequency.linearRampToValueAtTime(125, start + 0.16);
+                    gain.gain.setValueAtTime(0.18, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.16);
+                }
+            }
+
+            playUVToggle(isOn) {
+                if (this.muted) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(isOn ? 300 : 750, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(isOn ? 880 : 280, this.ctx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.15);
+            }
+        }
+
+        const sfx = new SoundEffects();
+
+        // ============================================================================
+        // 2. 5-PAGE SECURITY HANDBOOK DATA
+        // ============================================================================
+        const HANDBOOK_PAGES = [
+            {
+                title: 'หมวดที่ 1: Phishing & การตรวจสอบโดเมน (HTTP vs HTTPS)',
+                items: [
+                    {
+                        badge: 'สัญญาณอันตราย (RED FLAGS)',
+                        color: 'text-rose-400',
+                        text: 'ระวังเว็บที่สะกดชื่อโดเมนเพี้ยน (Typosquatting เช่น g00gle-login.com, krungtha1.com) หรือลงท้ายแปลกๆ อย่าง .xyz, .top แทนที่หน่วยงานรัฐ (.go.th) หรือบริษัท (.corp.local / .company.com) รวมถึงหน้ากรอกรหัสที่ใช้ http:// ธรรมดาไม่มีการเข้ารหัส'
+                    },
+                    {
+                        badge: 'แนวทางที่ปลอดภัย (SAFE INDICATORS)',
+                        color: 'text-emerald-400',
+                        text: 'โดเมนภายในองค์กรที่ถูกต้องคือ https://portal.corp.local หรือ https://it.corp.local และไม่ส่งลิงก์เร่งรัดให้กรอกรหัสผ่านผ่านแชต'
+                    }
+                ]
+            },
+            {
+                title: 'หมวดที่ 2: รหัสผ่าน, OTP และ MFA (Passwords & OTP)',
+                items: [
+                    {
+                        badge: 'ห้ามทำเด็ดขาด (NEVER DO)',
+                        color: 'text-rose-400',
+                        text: 'ฝ่าย IT ธนาคาร หรือผู้ดูแลระบบตัวจริง ไม่มีนโยบายขอรหัสผ่านหรือเลข OTP 6 หลักจากผู้ใช้งาน และห้ามกดอนุมัติแจ้งเตือน 2FA (MFA Prompt) ที่เด้งขึ้นมาโดยที่เราไม่ได้กดล็อกอินเอง'
+                    },
+                    {
+                        badge: 'แนวทางที่ปลอดภัย (SAFE INDICATORS)',
+                        color: 'text-emerald-400',
+                        text: 'การอัปเดตระบบหรือแจ้งเตือนความปลอดภัยที่ถูกต้อง จะให้ผู้ใช้งานตั้งค่าเองในหน้าโปรไฟล์ทางการโดยไม่ขอรหัสผ่านหรือ OTP'
+                    }
+                ]
+            },
+            {
+                title: 'หมวดที่ 3: มัลแวร์และสิทธิ์แอปพลิเคชัน (Malware & Permissions)',
+                items: [
+                    {
+                        badge: 'สัญญาณอันตราย (RED FLAGS)',
+                        color: 'text-rose-400',
+                        text: 'ระวังไฟล์ซ้อนนามสกุล เช่น invoice.pdf.exe, warrant.pdf.exe หรือไฟล์ .apk นอกสโตร์ รวมถึงแอปทั่วไป (เช่น แอปไฟฉาย/แต่งรูป) ที่ขอสิทธิ์เกินจำเป็น เช่น อ่าน SMS, เข้าถึงรายชื่อ หรือควบคุมหน้าจอ (Accessibility)'
+                    },
+                    {
+                        badge: 'แนวทางที่ปลอดภัย (SAFE INDICATORS)',
+                        color: 'text-emerald-400',
+                        text: 'เอกสารอ่านอย่างเดียวควรเป็น .pdf หรือ .xlsx มาตรฐานจากพอร์ทัลทางการ และขอสิทธิ์เฉพาะที่จำเป็นต่อการทำงานจริงเท่านั้น'
+                    }
+                ]
+            },
+            {
+                title: 'หมวดที่ 4: AI Deepfake & Social Engineering',
+                items: [
+                    {
+                        badge: 'สัญญาณอันตราย (RED FLAGS)',
+                        color: 'text-rose-400',
+                        text: 'มิจฉาชีพมักปลอมเป็น CEO หรือผู้บริหารสร้างความเร่งด่วนผิดปกติ ("โอนด่วนใน 5 นาที ห้ามโทรกลับ!") เมื่อเปิดไฟสแกน UV/AI [D] จะพบโครงสร้างตาข่ายสีแดง (Wireframe) บนใบหน้าผู้ปลอมแปลง'
+                    },
+                    {
+                        badge: 'แนวทางที่ปลอดภัย (SAFE INDICATORS)',
+                        color: 'text-emerald-400',
+                        text: 'ผู้ติดต่อที่บริสุทธิ์ใจจะไม่ปิดกั้นการโทรตรวจสอบซ้ำ และไม่ปรากฏโครงข่าย Deepfake เมื่อส่องด้วยไฟ UV'
+                    }
+                ]
+            },
+            {
+                title: 'หมวดที่ 5: ตำรวจปลอมหลอกโอนเงิน & แชร์ลิงก์รับเงิน',
+                items: [
+                    {
+                        badge: 'กลโกงยอดฮิต (CRITICAL SCAMS)',
+                        color: 'text-rose-400',
+                        text: '1) ตำรวจจริงไม่มีนโยบายแอด LINE ส่งหมายจับ หรือสั่งให้โอนเงินไป "ตรวจสอบบัญชี ปปง." เด็ดขาด! 2) โปรโมชัน "แจกเงิน 5,000 บาท เพียงกดลิงก์และแชร์ต่อให้เพื่อน 5 คน" คือกับดัก Phishing ดูดข้อมูลและเงินในบัญชี'
+                    },
+                    {
+                        badge: 'วิธีรับมือที่ถูกต้อง (ACTION)',
+                        color: 'text-emerald-400',
+                        text: 'หากเจอตำรวจอ้างคดีให้วางสายและโทรสายด่วน 1441 ทันที และไม่กดแชร์ลิงก์แจกเงินลูกโซ่ต่อให้ผู้อื่น'
+                    }
+                ]
+            }
+        ];
+
+        // ============================================================================
+        // 3. ENCOUNTER GENERATOR (Including All Requested Roles & Safe Cases)
+        // ============================================================================
+        class EncounterGenerator {
+            constructor() {
+                this.skinTones = [0xe8beac, 0xe2b49a, 0xd8a282, 0xc68663];
+            }
+
+            pick(arr) {
+                return arr[Math.floor(Math.random() * arr.length)];
+            }
+
+            generateShift(totalCount = 7) {
+                // Guaranteed core threat archetypes + safe cases
+                const mandatoryScenarios = [
+                    this.buildFakeCyberPoliceTransferScam(),
+                    this.buildChainShareMoneyScam(),
+                    this.buildFakeITPasswordPhishing(),
+                    this.buildCEODeepfakeUrgentTransfer(),
+                    this.buildMalwareOverprivilegedApp(),
+                    this.buildSafeITMaintenance(),
+                    this.buildSafeBankSecurityAlert()
+                ];
+
+                // Optional extra safe colleague scenario for variety
+                const extraSafe = this.buildSafeColleagueDocShare();
+                if (Math.random() > 0.5) {
+                    mandatoryScenarios[4] = extraSafe;
+                }
+
+                // Shuffle order while ensuring Wave 1 is approachable
+                const shuffled = mandatoryScenarios.sort(() => Math.random() - 0.5).slice(0, totalCount);
+
+                return shuffled.map((enc, idx) => {
+                    enc.wave = idx + 1;
+                    enc.timeLimit = Math.max(40, 68 - idx * 4);
+                    return enc;
+                });
+            }
+
+            // 1. Fake Cyber Police ("ตำรวจปลอมหลอกโอนเงิน ปปง.")
+            buildFakeCyberPoliceTransferScam() {
+                return {
+                    sender: 'ร.ต.อ. สมศักดิ์ (อ้างเป็นตำรวจไซเบอร์)',
+                    claimedRole: 'พนักงานสอบสวน บก.สอท.',
+                    domain: 'http://police-amlo-verify.xyz',
+                    file: 'warrant_amlo_2026.pdf.exe',
+                    initialDialogue: 'สวัสดีครับ ผมโทรจากตำรวจไซเบอร์ บัญชีของคุณพัวพันคดีฟอกเงิน เลขคดี 819/69 กรุณาแอด LINE และโอนเงินทั้งหมดมาให้ ปปง. ตรวจสอบความบริสุทธิ์ด่วน!',
+                    questions: [
+                        'ตำรวจจริงมีนโยบายให้แอด LINE และโอนเงินมาตรวจสอบบัญชีด้วยเหรอครับ?',
+                        'ขอตรวจสอบเลขคดีและชื่อโรงพักผ่านสายด่วนตำรวจไซเบอร์ 1441 เองได้ไหม?',
+                        'ทำไมลิงก์ตรวจสอบถึงเป็น .xyz และไฟล์หมายจับลงท้ายด้วย .pdf.exe?'
+                    ],
+                    replies: [
+                        { text: 'นี่เป็นขั้นตอนลับของ ปปง.! ถ้าบริสุทธิ์ใจต้องโอนเงินทุกบัญชีมาตรวจสอบเดี๋ยวนี้ ไม่งั้นอายัดทรัพย์ทันที!', suspicious: true },
+                        { text: 'ห้ามวางสายและห้ามโทร 1441 เด็ดขาด! นี่คือคดีลับสุดยอด ต้องดำเนินการผ่านผมคนเดียวเท่านั้น!', suspicious: true },
+                        { text: 'เป็นระบบส่งหมายจับดิจิทัลเฉพาะกิจครับ รีบกดรันไฟล์ .pdf.exe เพื่อยืนยันตัวตนก่อนถูกออกหมายจับ!', suspicious: true }
+                    ],
+                    isSafe: false,
+                    threatType: 'ตำรวจปลอมหลอกโอนเงิน (Fake Police & AMLO Scam)',
+                    appearance: {
+                        role: 'police',
+                        shirtColor: 0x172554, // Dark navy police uniform
+                        pantsColor: 0x0f172a,
+                        skinColor: this.pick(this.skinTones),
+                        hasGlasses: true, // Sunglasses
+                        isDeepfake: true,
+                        hasMalwareAura: true
+                    },
+                    explanation: 'ตำรวจจริงไม่มีนโยบายแอด LINE ส่งหมายจับ หรือสั่งให้โอนเงินไป "ตรวจสอบบัญชี ปปง." เด็ดขาด! นอกจากนี้ยังใช้เว็บปลอม (.xyz) ไฟล์มัลแวร์ (.pdf.exe) และส่อง UV จะเห็นตราปลอมกับโครงหน้า AI Deepfake',
+                    bestPractice: 'หากมีคนอ้างเป็นตำรวจข่มขู่ให้โอนเงินตรวจสอบบัญชี ให้วางสายทันที อย่าแอด LINE อย่าโอนเงิน และโทรตรวจสอบที่สายด่วน 1441'
+                };
+            }
+
+            // 2. Link-Share Money Scammer ("มิจฉาชีพแจกเงิน 5,000 บาท แชร์ต่อ 5 คน")
+            buildChainShareMoneyScam() {
+                return {
+                    sender: 'เพจแจกโชคดิจิทัล (Influencer Giveaway)',
+                    claimedRole: 'ตัวแทนแคมเปญแจกเงินเยียวยา',
+                    domain: 'http://free-cash5000-share.xyz',
+                    file: 'claim_reward_5000.html [ขอสิทธิ์: รายชื่อผู้ติดต่อ + SMS]',
+                    initialDialogue: 'ยินดีด้วยครับ! คุณได้รับสิทธิ์รับเงินสด 5,000 บาทฟรีทันที เพียงกดลิงก์กรอกข้อมูลธนาคาร แล้วกดแชร์ต่อให้เพื่อนในกลุ่มครบ 5 คนครับ!',
+                    questions: [
+                        'ทำไมการรับเงินแจกฟรีถึงบังคับให้กดแชร์ลิงก์ต่อให้เพื่อน 5 คนก่อน?',
+                        'ทำไมโดเมนเว็บไซต์ถึงไม่ใช้ HTTPS และลงท้ายด้วย .xyz?',
+                        'ทำไมหน้าเว็บรับรางวัลถึงขอสิทธิ์เข้าถึงรายชื่อผู้ติดต่อและข้อความ SMS?'
+                    ],
+                    replies: [
+                        { text: 'เป็นกติกาการตลาดแบบไวรัลครับ ยิ่งแชร์ต่อให้เพื่อน 5 คนระบบจะยิ่งโอนเงินเข้าบัญชีคุณไวขึ้น!', suspicious: true },
+                        { text: 'เว็บแจกเงินด่วนไม่ต้องใช้ HTTPS ก็ได้ครับ รีบกรอกเลขบัญชีกับเบอร์โทรก่อนสิทธิ์เต็ม!', suspicious: true },
+                        { text: 'เอาไว้ตรวจสอบว่าคุณแชร์ให้เพื่อนครบ 5 คนจริงหรือเปล่าครับ กดอนุญาตสิทธิ์ทั้งหมดได้เลย!', suspicious: true }
+                    ],
+                    isSafe: false,
+                    threatType: 'กลโกงแชร์ลิงก์รับเงินลูกโซ่ (Chain-Share Phishing Scam)',
+                    appearance: {
+                        role: 'influencer',
+                        shirtColor: 0xec4899, // Flashy bright jacket
+                        pantsColor: 0x18181b,
+                        skinColor: this.pick(this.skinTones),
+                        hasGlasses: true,
+                        isDeepfake: false,
+                        hasMalwareAura: true
+                    },
+                    explanation: 'แคมเปญ "แจกเงิน 5,000 บาท เพียงกดลิงก์และแชร์ต่อให้เพื่อน 5 คน" เป็นกลโกง Phishing เพื่อหลอกเอาข้อมูลบัญชีธนาคาร รหัส OTP และใช้เหยื่อเป็นเครื่องมือแพร่กระจายลิงก์ปลอมไปยังเพื่อนคนอื่น',
+                    bestPractice: 'อย่าหลงเชื่อลิงก์แจกเงินฟรีที่บังคับให้กรอกข้อมูลส่วนตัวหรือแชร์ต่อเป็นลูกโซ่ และอย่าส่งต่อลิงก์น่าสงสัยให้เพื่อน'
+                };
+            }
+
+            // 3. Fake IT Support / Phishing ("ฝ่าย IT ปลอมขอรหัสผ่าน")
+            buildFakeITPasswordPhishing() {
+                return {
+                    sender: 'คุณธนา (อ้างเป็น IT Helpdesk)',
+                    claimedRole: 'เจ้าหน้าที่ดูแลระบบเครือข่าย',
+                    domain: 'http://it-supp0rt-login.com',
+                    file: 'password_sync_form.html',
+                    initialDialogue: 'สวัสดีครับ ระบบกำลังอัปเดตฐานข้อมูลอีเมลองค์กร รบกวนแจ้งรหัสผ่านปัจจุบันและเลข OTP 6 หลักเพื่อซิงค์บัญชีให้ใช้งานได้ต่อเนื่องครับ',
+                    questions: [
+                        'ตามนโยบายความปลอดภัย ฝ่าย IT มีสิทธิ์ขอดูรหัสผ่านและ OTP ของผู้ใช้ด้วยเหรอ?',
+                        'ทำไมชื่อโดเมนถึงสะกดว่า it-supp0rt-login.com (ใช้เลข 0) และไม่มี HTTPS?',
+                        'ขอตรวจสอบ Ticket งานซ่อมบำรุงผ่านระบบภายใน it.corp.local ได้ไหม?'
+                    ],
+                    replies: [
+                        { text: 'รอบนี้เป็นกรณีฉุกเฉินครับ ระบบหลังบ้านล่มเลยต้องขอรหัสผ่านกับ OTP จากผู้ใช้โดยตรง', suspicious: true },
+                        { text: 'เป็นโดเมนสำรองสำหรับช่วงอัปเดตครับ รีบกรอกรหัสผ่านเข้ามาเลย ไม่งั้นอีเมลคุณจะโดนลบ!', suspicious: true },
+                        { text: 'ยังไม่ได้เปิด Ticket ครับ หัวหน้าสั่งปากเปล่ามา รีบบอกรหัส OTP มาก่อนหมดอายุ!', suspicious: true }
+                    ],
+                    isSafe: false,
+                    threatType: 'Phishing ปลอมเป็นฝ่าย IT ขอรหัสผ่านและ OTP',
+                    appearance: {
+                        role: 'it',
+                        shirtColor: 0x0284c7,
+                        pantsColor: 0x1e293b,
+                        skinColor: this.pick(this.skinTones),
+                        hasGlasses: false,
+                        isDeepfake: false,
+                        hasMalwareAura: true
+                    },
+                    explanation: 'ฝ่าย IT ตัวจริงไม่มีนโยบายขอรหัสผ่านหรือเลข OTP จากผู้ใช้งานเด็ดขาด อีกทั้งโดเมนยังสะกดเพี้ยน (it-supp0rt) และไม่ใช้โดเมนองค์กร (.corp.local)',
+                    bestPractice: 'ห้ามบอกรหัสผ่านหรือเลข OTP แก่ผู้อื่นทุกกรณี และตรวจสอบชื่อโดเมนทางการทุกตัวอักษรก่อนล็อกอิน'
+                };
+            }
+
+            // 4. CEO Deepfake Impersonator ("Deepfake ผู้บริหารสั่งโอนด่วน")
+            buildCEODeepfakeUrgentTransfer() {
+                return {
+                    sender: 'คุณวิรัช (อ้างเป็น CEO บริษัท)',
+                    claimedRole: 'ประธานเจ้าหน้าที่บริหาร (CEO)',
+                    domain: 'https://mail.corp.local',
+                    file: 'urgent_wire_transfer.docx',
+                    initialDialogue: 'ผมติดประชุมลับกับบอร์ดบริหารอยู่ ช่วยอนุมัติโอนเงินมัดจำดีลสำคัญให้คู่ค้าด่วนภายใน 5 นาทีนี้ ห้ามโทรเข้าเบอร์ผมนะ เดี๋ยวเสียงานใหญ่!',
+                    questions: [
+                        'ทำไมถึงสั่งห้ามโทรตรวจสอบซ้ำและเร่งให้โอนเงินภายใน 5 นาที?',
+                        'ขั้นตอนการอนุมัติโอนเงินต้องผ่านฝ่ายการเงินตามระเบียบไม่ใช่เหรอครับ?',
+                        'สัญญาณภาพวิดีโอคอลของคุณดูกระตุกและแสงเงาบนหน้าแปลกๆ นะครับ?'
+                    ],
+                    replies: [
+                        { text: 'บอกแล้วไงว่าประชุมลับอยู่! ถ้าคุณโทรมาขัดจังหวะดีลล่ม คุณรับผิดชอบไม่ไหวแน่ รีบกดอนุญาต!', suspicious: true },
+                        { text: 'ข้ามขั้นตอนไปก่อน! ผมสั่งเองในฐานะ CEO รีบอนุมัติเดี๋ยวนี้เลย!', suspicious: true },
+                        { text: 'กล้องในห้องประชุมมีปัญหาครับ อย่าถามมาก รีบกดปุ่มสีเขียวอนุญาตได้แล้ว!', suspicious: true }
+                    ],
+                    isSafe: false,
+                    threatType: 'AI Deepfake & CEO Fraud (ปลอมใบหน้าผู้บริหารสั่งโอนเงินด่วน)',
+                    appearance: {
+                        role: 'suit',
+                        shirtColor: 0x1e293b,
+                        pantsColor: 0x090d16,
+                        skinColor: this.pick(this.skinTones),
+                        hasGlasses: false,
+                        isDeepfake: true,
+                        hasMalwareAura: false
+                    },
+                    explanation: 'มิจฉาชีพใช้ AI Deepfake ปลอมใบหน้าและเสียงผู้บริหาร พร้อมกดดันห้ามโทรตรวจสอบซ้ำ เมื่อเปิดไฟสแกน UV/AI [D] จะพบโครงสร้างตาข่ายสีแดง (Wireframe) บนใบหน้าชัดเจน!',
+                    bestPractice: 'คำสั่งโอนเงินที่เร่งด่วนผิดปกติและห้ามโทรตรวจสอบ ต้องยืนยันตัวตนผ่านช่องทางอื่นเสมอ (Out-of-Band Verification)'
+                };
+            }
+
+            // 5. Malware / Overprivileged Flashlight App ("แอปไฟฉายขอสิทธิ์เกินจำเป็น")
+            buildMalwareOverprivilegedApp() {
+                return {
+                    sender: 'SuperBright Flashlight Pro',
+                    claimedRole: 'แอปพลิเคชันเครื่องมือ (Utility App)',
+                    domain: 'http://free-tools-apk.xyz',
+                    file: 'Flashlight_Installer.pdf.exe [สิทธิ์: อ่าน SMS + รายชื่อติดต่อ]',
+                    initialDialogue: 'สวัสดีครับ ขออนุญาตติดตั้งแอปไฟฉายสว่างพิเศษ กรุณากดอนุญาตสิทธิ์ "อ่านข้อความ SMS" และ "เข้าถึงรายชื่อผู้ติดต่อ" เพื่อเปิดใช้งานครับ',
+                    questions: [
+                        'ทำไมแอปไฟฉายถึงต้องขอสิทธิ์อ่านข้อความ SMS และรายชื่อผู้ติดต่อด้วย?',
+                        'ทำไมไฟล์ติดตั้งถึงเป็นนามสกุล .pdf.exe และมาจากเว็บ .xyz นอกสโตร์?',
+                        'ถ้าไม่อนุญาตสิทธิ์อ่าน SMS แอปไฟฉายจะใช้งานได้ไหม?'
+                    ],
+                    replies: [
+                        { text: 'เอาไว้ปรับความสว่างตามข้อความแจ้งเตือนครับ! แอปสมัยนี้เขาก็ขอสิทธิ์แบบนี้ทั้งนั้นแหละ', suspicious: true },
+                        { text: 'ใน Store ยังไม่อัปเดตครับ ต้องรันไฟล์ .pdf.exe จากเว็บนี้เท่านั้นถึงจะใช้ฟรี!', suspicious: true },
+                        { text: 'ไม่ได้ครับ! ถ้าไม่กดอนุญาตสิทธิ์อ่าน SMS ระบบจะไม่ยอมให้เปิดไฟฉาย!', suspicious: true }
+                    ],
+                    isSafe: false,
+                    threatType: 'Spyware & Double-Extension Malware (มัลแวร์ขอสิทธิ์เกินจำเป็น)',
+                    appearance: {
+                        role: 'hacker',
+                        shirtColor: 0x3f3f46,
+                        pantsColor: 0x18181b,
+                        skinColor: this.pick(this.skinTones),
+                        hasGlasses: false,
+                        isDeepfake: false,
+                        hasMalwareAura: true
+                    },
+                    explanation: 'แอปไฟฉายไม่มีความจำเป็นต้องอ่าน SMS (เพื่อขโมยรหัส OTP) หรือดึงรายชื่อผู้ติดต่อ อีกทั้งไฟล์ยังซ้อนนามสกุล .pdf.exe เพื่อหลอกให้รันโปรแกรมมัลแวร์',
+                    bestPractice: 'ดาวน์โหลดแอปจาก Official Store เท่านั้น ตรวจสอบสิทธิ์ (Permissions) ให้ตรงกับหน้าที่ของแอป และห้ามรันไฟล์ .exe ที่แฝงมา'
+                };
+            }
+
+            // 6. SAFE CASE 1: Legitimate Verified IT Admin
+            buildSafeITMaintenance() {
+                return {
+                    sender: 'วิศวกรระบบ (Verified IT Ops)',
+                    claimedRole: 'ผู้ดูแลระบบเครือข่ายภายใน',
+                    domain: 'https://it.corp.local',
+                    file: 'security_patch_notes.pdf',
+                    initialDialogue: 'สวัสดีครับ ทางฝ่าย IT ขอส่งเอกสารแจ้งกำหนดการอัปเดตแพตช์ความปลอดภัยประจำเดือน ไม่มีการขอรหัสผ่านหรือ OTP จากผู้ใช้งานครับ',
+                    questions: [
+                        'ในขั้นตอนการอัปเดตแพตช์นี้ ผู้ใช้งานต้องส่งรหัสผ่านหรือ OTP ให้คุณไหม?',
+                        'สามารถตรวจสอบประกาศกำหนดการนี้บนอินทราเน็ตทางการได้ไหม?',
+                        'ไฟล์ที่แนบมามีการสั่งรันโปรแกรมอัตโนมัติไหม?'
+                    ],
+                    replies: [
+                        { text: 'ไม่ต้องส่งรหัสผ่านหรือ OTP ใดๆ ทั้งสิ้นครับ ระบบจะอัปเดตอัตโนมัติตามรอบเวลา', suspicious: false },
+                        { text: 'ตรวจสอบได้ที่ https://it.corp.local หมวดประกาศซ่อมบำรุง หรือโทรเบอร์ภายใน 4400 ได้เลยครับ', suspicious: false },
+                        { text: 'ไม่มีครับ เป็นเพียงไฟล์เอกสารแจ้งรายละเอียด .pdf แบบอ่านอย่างเดียวเท่านั้น', suspicious: false }
+                    ],
+                    isSafe: true,
+                    threatType: 'ผู้ใช้งานที่ปลอดภัย (Verified IT Maintenance)',
+                    appearance: {
+                        role: 'it',
+                        shirtColor: 0x0f766e,
+                        pantsColor: 0x1e293b,
+                        skinColor: this.pick(this.skinTones),
+                        hasGlasses: true,
+                        isDeepfake: false,
+                        hasMalwareAura: false
+                    },
+                    explanation: 'ผู้ส่งใช้โดเมนทางการขององค์กร (https://it.corp.local) แนบไฟล์ .pdf ปกติ ไม่ขอรหัสผ่าน/OTP และไม่พบความผิดปกติเมื่อส่องไฟ UV',
+                    bestPractice: 'การอัปเดตซอฟต์แวร์และแพตช์ความปลอดภัยจากช่องทางทางการเป็นสิ่งจำเป็นเพื่ออุดช่องโหว่ระบบ'
+                };
+            }
+
+            // 7. SAFE CASE 2: Official Bank Security Advisory
+            buildSafeBankSecurityAlert() {
+                return {
+                    sender: 'ศูนย์เตือนภัยไซเบอร์ธนาคาร (Official Alert)',
+                    claimedRole: 'ฝ่ายสื่อสารความปลอดภัยลูกค้า',
+                    domain: 'https://security.corp.local',
+                    file: 'anti_scam_bulletin.pdf',
+                    initialDialogue: 'เรียนผู้ใช้งาน ธนาคารขอแจ้งเตือนภัยมิจฉาชีพ: ธนาคารไม่มีนโยบายส่งลิงก์ให้กรอกข้อมูล หรือโทรขอรหัส OTP โปรดทำธุรกรรมผ่านแอปทางการเท่านั้น',
+                    questions: [
+                        'ประกาศนี้มีการแนบลิงก์ให้กดเข้าไปกรอกรหัสผ่านหรือยืนยันบัญชีไหม?',
+                        'หากมีข้อสงสัย สามารถติดต่อสอบถามผ่านช่องทางไหนได้บ้าง?',
+                        'ไฟล์แนบนี้เป็นเอกสารประเภทไหน?'
+                    ],
+                    replies: [
+                        { text: 'ไม่มีลิงก์ให้กรอกข้อมูลแน่นอนครับ เป็นประกาศแจ้งเตือนให้ระวังมิจฉาชีพเท่านั้น', suspicious: false },
+                        { text: 'สามารถโทรสอบถามคอลเซ็นเตอร์ตามเบอร์หลังบัตร หรือตรวจสอบบนแอปทางการได้เลยครับ', suspicious: false },
+                        { text: 'เป็นไฟล์เอกสาร PDF สรุปวิธีป้องกันภัยไซเบอร์สำหรับพนักงานครับ', suspicious: false }
+                    ],
+                    isSafe: true,
+                    threatType: 'คำขอที่ปลอดภัย (Official Security Advisory)',
+                    appearance: {
+                        role: 'suit',
+                        shirtColor: 0x0369a1,
+                        pantsColor: 0x1e293b,
+                        skinColor: this.pick(this.skinTones),
+                        hasGlasses: true,
+                        isDeepfake: false,
+                        hasMalwareAura: false
+                    },
+                    explanation: 'เป็นประกาศแจ้งเตือนความปลอดภัยที่ถูกต้อง ใช้โดเมนภายในองค์กรที่ปลอดภัย (.corp.local) ไม่มีลิงก์หลอกลวง และไม่ขอข้อมูลลับใดๆ',
+                    bestPractice: 'สถาบันการเงินที่แท้จริงจะไม่ส่งลิงก์ให้กรอกข้อมูลส่วนตัวและไม่โทรขอรหัส OTP'
+                };
+            }
+
+            // 8. SAFE CASE 3: Legitimate Colleague Sharing Read-Only Document
+            buildSafeColleagueDocShare() {
+                return {
+                    sender: 'คุณพิมพ์ชนก (ฝ่ายทรัพยากรบุคคล HR)',
+                    claimedRole: 'เจ้าหน้าที่ฝ่ายบุคคล',
+                    domain: 'https://portal.corp.local',
+                    file: 'company_holidays_2026.pdf',
+                    initialDialogue: 'สวัสดีค่ะ ขออนุญาตอัปโหลดตารางวันหยุดประจำปีเข้าสู่พอร์ทัลกลางของบริษัท เพื่อให้พนักงานทุกคนเปิดอ่านได้ค่ะ',
+                    questions: [
+                        'เอกสารนี้เปิดอ่านผ่านพอร์ทัลทางการของบริษัทได้เลยใช่ไหมครับ?',
+                        'ไฟล์นี้มีการขอสิทธิ์เข้าถึงระบบหรือให้กรอกรหัสผ่านเพิ่มเติมไหม?',
+                        'สามารถโทรยืนยันกับฝ่ายบุคคลได้ตามปกติใช่ไหมครับ?'
+                    ],
+                    replies: [
+                        { text: 'ใช่ค่ะ เปิดดูได้จากหน้าเว็บ https://portal.corp.local โดยตรงเลยค่ะ', suspicious: false },
+                        { text: 'ไม่มีค่ะ เป็นไฟล์ PDF แบบอ่านอย่างเดียว (Read-only) ไม่มีการขอข้อมูลส่วนตัวใดๆ', suspicious: false },
+                        { text: 'ยินดีเลยค่ะ โทรเบอร์ภายใน 1105 ฝ่ายบุคคลได้ตลอดเวลาค่ะ', suspicious: false }
+                    ],
+                    isSafe: true,
+                    threatType: 'ผู้ใช้งานที่ปลอดภัย (Legitimate HR Document)',
+                    appearance: {
+                        role: 'suit',
+                        shirtColor: 0x0d9488,
+                        pantsColor: 0x1e293b,
+                        skinColor: this.pick(this.skinTones),
+                        hasGlasses: false,
+                        isDeepfake: false,
+                        hasMalwareAura: false
+                    },
+                    explanation: 'โดเมนตรงตามพอร์ทัลองค์กร (https://portal.corp.local) ไฟล์แนบเป็น .pdf มาตรฐาน คำตอบโปร่งใส และไม่พบความผิดปกติใดๆ',
+                    bestPractice: 'เมื่อตรวจสอบครบทั้งโดเมน ไฟล์แนบ ท่าทาง และแสง UV แล้วพบว่าปลอดภัย สามารถกดอนุญาต (ALLOW) ได้'
+                };
+            }
+        }
+
+        const encounterGenerator = new EncounterGenerator();
+
+        // ============================================================================
+        // 4. GAME STATE
+        // ============================================================================
+        const gameState = {
+            phase: 'START',
+            score: 0,
+            integrity: 3,
+            maxIntegrity: 3,
+            currentIndex: 0,
+            shiftQueue: [],
+            uvActive: false,
+            cameraTarget: 'window',
+            shutterClosed: false,
+            buttonPressAnim: { allow: 0, block: 0 },
+            questionsRemaining: 3,
+            askedQuestions: new Set(),
+            visitorMood: 'neutral',
+            visitorTalkTimer: 0,
+            timeLeft: 65,
+            maxTime: 65,
+            manualPage: 0
+        };
+
+        // ============================================================================
+        // 5. THREE.JS SCENE & CONTROL ROOM ENVIRONMENT
+        // ============================================================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x040609);
+        scene.fog = new THREE.FogExp2(0x040609, 0.085);
+
+        const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 50);
+        camera.position.set(0, 1.55, 2.35);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0x1e293b, 0.7);
+        scene.add(ambientLight);
+
+        const deskLight = new THREE.PointLight(0xffb74d, 1.2, 6);
+        deskLight.position.set(-0.6, 2.2, 1.3);
+        deskLight.castShadow = true;
+        scene.add(deskLight);
+
+        const corridorLight = new THREE.SpotLight(0x38bdf8, 1.75, 10, Math.PI / 4, 0.5, 1);
+        corridorLight.position.set(0, 3.1, -1.5);
+        corridorLight.target.position.set(0, 1.2, -1.5);
+        scene.add(corridorLight);
+        scene.add(corridorLight.target);
+
+        const uvLight = new THREE.SpotLight(0x818cf8, 0, 8, Math.PI / 5, 0.4, 1);
+        uvLight.position.set(0.5, 1.85, 0.2);
+        uvLight.target.position.set(0, 1.35, -1.4);
+        scene.add(uvLight);
+        scene.add(uvLight.target);
+
+        const interactiveMeshes = [];
+        const roomGroup = new THREE.Group();
+        scene.add(roomGroup);
+
+        // Desk
+        const deskMat = new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.7, metalness: 0.2 });
+        const desk = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.14, 1.8), deskMat);
+        desk.position.set(0, 0.85, 1.15);
+        desk.receiveShadow = true;
+        roomGroup.add(desk);
+
+        // Booth Partition Walls & Glass Window
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x11161f, roughness: 0.85 });
+        const lowerWall = new THREE.Mesh(new THREE.BoxGeometry(6, 1.0, 0.25), wallMat);
+        lowerWall.position.set(0, 0.5, 0.15);
+        roomGroup.add(lowerWall);
+
+        const upperWall = new THREE.Mesh(new THREE.BoxGeometry(6, 1.4, 0.25), wallMat);
+        upperWall.position.set(0, 2.95, 0.15);
+        roomGroup.add(upperWall);
+
+        const leftWall = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.5, 0.25), wallMat);
+        leftWall.position.set(-2.1, 1.6, 0.15);
+        roomGroup.add(leftWall);
+
+        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.5, 0.25), wallMat);
+        rightWall.position.set(2.1, 1.6, 0.15);
+        roomGroup.add(rightWall);
+
+        const glassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x88ccff,
+            transparent: true,
+            opacity: 0.13,
+            roughness: 0.1,
+            metalness: 0.1
+        });
+        const glassPane = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.3), glassMat);
+        glassPane.position.set(0, 1.62, 0.15);
+        roomGroup.add(glassPane);
+
+        // Heavy Metal Shutter Door
+        const shutterMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.8 });
+        const securityShutter = new THREE.Mesh(new THREE.BoxGeometry(2.42, 1.32, 0.08), shutterMat);
+        securityShutter.position.set(0, 2.95, 0.16);
+        roomGroup.add(securityShutter);
+
+        const corridorFloor = new THREE.Mesh(
+            new THREE.PlaneGeometry(8, 10),
+            new THREE.MeshStandardMaterial({ color: 0x0b0f17, roughness: 0.9 })
+        );
+        corridorFloor.rotation.x = -Math.PI / 2;
+        corridorFloor.position.set(0, 0, -2.5);
+        roomGroup.add(corridorFloor);
+
+        // 3D Desk Item 1: Security Handbook
+        const bookGroup = new THREE.Group();
+        bookGroup.position.set(-1.15, 0.94, 1.25);
+        bookGroup.rotation.y = 0.35;
+        roomGroup.add(bookGroup);
+
+        const bookCover = new THREE.Mesh(
+            new THREE.BoxGeometry(0.46, 0.05, 0.62),
+            new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.6 })
+        );
+        bookCover.castShadow = true;
+        bookCover.userData = { action: 'OPEN_MANUAL', label: '📖 คลิกเพื่อเปิดอ่านคู่มือความปลอดภัย (5 หมวด)' };
+        bookGroup.add(bookCover);
+        interactiveMeshes.push(bookCover);
+
+        const bookPages = new THREE.Mesh(
+            new THREE.BoxGeometry(0.42, 0.055, 0.58),
+            new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8 })
+        );
+        bookPages.position.set(0.01, 0.005, 0);
+        bookGroup.add(bookPages);
+
+        // 3D Desk Item 2: CRT Monitor
+        const crtCanvas = document.createElement('canvas');
+        crtCanvas.width = 640;
+        crtCanvas.height = 480;
+        const crtCtx = crtCanvas.getContext('2d');
+        const crtTexture = new THREE.CanvasTexture(crtCanvas);
+
+        const monitorGroup = new THREE.Group();
+        monitorGroup.position.set(0.95, 1.22, 0.95);
+        monitorGroup.rotation.y = -0.38;
+        roomGroup.add(monitorGroup);
+
+        const monitorCase = new THREE.Mesh(
+            new THREE.BoxGeometry(0.92, 0.72, 0.65),
+            new THREE.MeshStandardMaterial({ color: 0x27303f, roughness: 0.6 })
+        );
+        monitorCase.castShadow = true;
+        monitorGroup.add(monitorCase);
+
+        const monitorStand = new THREE.Mesh(
+            new THREE.BoxGeometry(0.32, 0.25, 0.32),
+            new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.7 })
+        );
+        monitorStand.position.set(0, -0.38, 0);
+        monitorGroup.add(monitorStand);
+
+        const screenMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.8, 0.58),
+            new THREE.MeshBasicMaterial({ map: crtTexture })
+        );
+        screenMesh.position.set(0, 0.02, 0.33);
+        screenMesh.userData = { action: 'FOCUS_MONITOR', label: '🖥️ คลิกเพื่อซูมดูข้อมูลผู้ขอเชื่อมต่อบนจอ' };
+        monitorGroup.add(screenMesh);
+        interactiveMeshes.push(screenMesh);
+
+        function updateCRTScreen(encounter, uvOn) {
+            const ctx = crtCtx;
+            ctx.fillStyle = '#031109';
+            ctx.fillRect(0, 0, 640, 480);
+
+            ctx.strokeStyle = '#00ff66';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(14, 14, 612, 452);
+
+            ctx.fillStyle = '#00ff66';
+            ctx.fillRect(14, 14, 612, 46);
+            ctx.fillStyle = '#031109';
+            ctx.font = 'bold 21px "JetBrains Mono", "IBM Plex Sans Thai", sans-serif';
+            ctx.fillText('FIREWALL PACKET INSPECTOR v4.0', 28, 44);
+
+            if (!encounter) {
+                ctx.fillStyle = '#00ff66';
+                ctx.font = '24px "IBM Plex Sans Thai", sans-serif';
+                ctx.fillText('กำลังรอการเชื่อมต่อถัดไป...', 40, 140);
+                crtTexture.needsUpdate = true;
+                return;
+            }
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = 'bold 16px "JetBrains Mono", sans-serif';
+            ctx.fillText(`CASE #${encounter.wave} // ROLE: ${encounter.claimedRole}`, 32, 86);
+
+            ctx.fillStyle = '#6ee7b7';
+            ctx.font = 'bold 17px "IBM Plex Sans Thai", sans-serif';
+            ctx.fillText('ผู้ส่ง (SENDER):', 32, 118);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 22px "IBM Plex Sans Thai", sans-serif';
+            ctx.fillText(encounter.sender, 32, 146);
+
+            ctx.fillStyle = '#6ee7b7';
+            ctx.font = 'bold 17px "IBM Plex Sans Thai", sans-serif';
+            ctx.fillText('โดเมน / ลิงก์ (ORIGIN URL):', 32, 188);
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = 'bold 21px "JetBrains Mono", monospace';
+            ctx.fillText(encounter.domain, 32, 216);
+
+            ctx.fillStyle = '#6ee7b7';
+            ctx.font = 'bold 17px "IBM Plex Sans Thai", sans-serif';
+            ctx.fillText('ไฟล์แนบ / สิทธิ์ที่ขอ (PAYLOAD):', 32, 258);
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = 'bold 19px "JetBrains Mono", "IBM Plex Sans Thai", monospace';
+            ctx.fillText(encounter.file, 32, 286);
+
+            ctx.strokeStyle = 'rgba(0, 255, 102, 0.45)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(30, 310, 580, 102);
+            ctx.fillStyle = '#a7f3d0';
+            ctx.font = '18px "IBM Plex Sans Thai", sans-serif';
+            wrapCanvasText(ctx, `"${encounter.initialDialogue}"`, 44, 340, 550, 26);
+
+            ctx.fillStyle = uvOn ? '#818cf8' : '#475569';
+            ctx.font = 'bold 17px "IBM Plex Sans Thai", sans-serif';
+            ctx.fillText(uvOn ? '● โหมดสแกน UV/AI: เปิดใช้งานอยู่' : '○ โหมดสแกน UV/AI: ปิด (กด D เพื่อสแกน)', 32, 446);
+
+            crtTexture.needsUpdate = true;
+        }
+
+        function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+            const chars = text.split('');
+            let line = '';
+            let currentY = y;
+            for (let i = 0; i < chars.length; i++) {
+                const testLine = line + chars[i];
+                const metrics = ctx.measureText(testLine);
+                if (metrics.width > maxWidth && i > 0) {
+                    ctx.fillText(line, x, currentY);
+                    line = chars[i];
+                    currentY += lineHeight;
+                } else {
+                    line = testLine;
+                }
+            }
+            ctx.fillText(line, x, currentY);
+        }
+
+        // 3D Desk Item 3: Tactile ALLOW & BLOCK Console Buttons
+        const consoleBox = new THREE.Mesh(
+            new THREE.BoxGeometry(0.95, 0.12, 0.42),
+            new THREE.MeshStandardMaterial({ color: 0x161d27, roughness: 0.5, metalness: 0.4 })
+        );
+        consoleBox.position.set(0.05, 0.94, 1.38);
+        roomGroup.add(consoleBox);
+
+        const allowBtnMat = new THREE.MeshStandardMaterial({
+            color: 0x10b981,
+            emissive: 0x059669,
+            emissiveIntensity: 0.45,
+            roughness: 0.3
+        });
+        const allowBtnMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.08, 24), allowBtnMat);
+        allowBtnMesh.position.set(-0.18, 1.02, 1.38);
+        allowBtnMesh.userData = { action: 'DECIDE_ALLOW', label: '✓ กดปุ่มเขียว: อนุญาตให้เชื่อมต่อ (ALLOW)' };
+        roomGroup.add(allowBtnMesh);
+        interactiveMeshes.push(allowBtnMesh);
+
+        const blockBtnMat = new THREE.MeshStandardMaterial({
+            color: 0xf43f5e,
+            emissive: 0xe11d48,
+            emissiveIntensity: 0.45,
+            roughness: 0.3
+        });
+        const blockBtnMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.08, 24), blockBtnMat);
+        blockBtnMesh.position.set(0.28, 1.02, 1.38);
+        blockBtnMesh.userData = { action: 'DECIDE_BLOCK', label: '✕ กดปุ่มแดง: บล็อกการเชื่อมต่อ (BLOCK)' };
+        roomGroup.add(blockBtnMesh);
+        interactiveMeshes.push(blockBtnMesh);
+
+        // ============================================================================
+        // 6. 3D VISITOR CHARACTER BUILDER (Distinct Role Costumes & UV Anomalies)
+        // ============================================================================
+        const visitorGroup = new THREE.Group();
+        visitorGroup.position.set(0, 0, -4.5);
+        scene.add(visitorGroup);
+
+        let deepfakeWireframeMesh = null;
+        let malwareAuraMesh = null;
+        let fakeBadgeUVMesh = null;
+        let visitorHeadGroup = null;
+        let visitorMouthMesh = null;
+
+        function buildVisitorModel(appearance) {
+            while (visitorGroup.children.length > 0) {
+                visitorGroup.remove(visitorGroup.children[0]);
+            }
+            deepfakeWireframeMesh = null;
+            malwareAuraMesh = null;
+            fakeBadgeUVMesh = null;
+
+            const skinMat = new THREE.MeshStandardMaterial({ color: appearance.skinColor, roughness: 0.65 });
+            const shirtMat = new THREE.MeshStandardMaterial({ color: appearance.shirtColor, roughness: 0.72 });
+            const pantsMat = new THREE.MeshStandardMaterial({ color: appearance.pantsColor || 0x1e293b, roughness: 0.8 });
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.75, roughness: 0.25 });
+            const darkLeatherMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45, metalness: 0.3 });
+
+            // Legs
+            const legGeo = new THREE.CylinderGeometry(0.085, 0.075, 0.65, 8);
+            const leftLeg = new THREE.Mesh(legGeo, pantsMat);
+            leftLeg.position.set(-0.11, 0.32, 0);
+            const rightLeg = new THREE.Mesh(legGeo, pantsMat);
+            rightLeg.position.set(0.11, 0.32, 0);
+            visitorGroup.add(leftLeg, rightLeg);
+
+            // Torso
+            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.74, 10), shirtMat);
+            torso.position.y = 0.98;
+            torso.scale.set(1.05, 1, 0.72);
+            visitorGroup.add(torso);
+
+            // Neck
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.14, 8), skinMat);
+            neck.position.y = 1.38;
+            visitorGroup.add(neck);
+
+            // Arms & Hands
+            const armGeo = new THREE.CylinderGeometry(0.055, 0.048, 0.56, 8);
+            const leftArm = new THREE.Mesh(armGeo, shirtMat);
+            leftArm.position.set(-0.27, 1.02, 0.06);
+            leftArm.rotation.set(-0.35, 0, 0.14);
+
+            const rightArm = new THREE.Mesh(armGeo, shirtMat);
+            rightArm.position.set(0.27, 1.04, 0.14);
+            rightArm.rotation.set(-0.75, 0, -0.16);
+            visitorGroup.add(leftArm, rightArm);
+
+            const leftHand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), skinMat);
+            leftHand.position.set(-0.30, 0.78, 0.16);
+            const rightHand = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), skinMat);
+            rightHand.position.set(0.24, 0.88, 0.34);
+            visitorGroup.add(leftHand, rightHand);
+
+            // Head Group
+            visitorHeadGroup = new THREE.Group();
+            visitorHeadGroup.position.set(0, 1.54, 0);
+            visitorGroup.add(visitorHeadGroup);
+
+            const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.21, 1), skinMat);
+            head.scale.set(0.92, 1.1, 0.95);
+            visitorHeadGroup.add(head);
+
+            // Eyes
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+            const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), eyeMat);
+            leftEye.position.set(-0.07, 0.02, 0.185);
+            const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), eyeMat);
+            rightEye.position.set(0.07, 0.02, 0.185);
+            visitorHeadGroup.add(leftEye, rightEye);
+
+            // Mouth
+            visitorMouthMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.065, 0.014, 0.02),
+                new THREE.MeshBasicMaterial({ color: 0x3f1d1d })
+            );
+            visitorMouthMesh.position.set(0, -0.075, 0.188);
+            visitorHeadGroup.add(visitorMouthMesh);
+
+            if (appearance.hasGlasses) {
+                const frameMat = new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.7 });
+                const glassRimL = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.045, 0.015), frameMat);
+                glassRimL.position.set(-0.07, 0.02, 0.20);
+                const glassRimR = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.045, 0.015), frameMat);
+                glassRimR.position.set(0.07, 0.02, 0.20);
+                const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.01, 0.015), frameMat);
+                bridge.position.set(0, 0.025, 0.20);
+                visitorHeadGroup.add(glassRimL, glassRimR, bridge);
+            }
+
+            // Role Costumes & Props
+            if (appearance.role === 'police') {
+                // Dark Navy Police Cap + Gold Emblem
+                const capCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.20, 0.11, 14), shirtMat);
+                capCrown.position.set(0, 0.20, 0.01);
+                capCrown.rotation.x = -0.06;
+
+                const capBand = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.055, 14), darkLeatherMat);
+                capBand.position.set(0, 0.14, 0.01);
+
+                const capVisor = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.22, 0.02, 12, 1, false, -Math.PI * 0.42, Math.PI * 0.84), darkLeatherMat);
+                capVisor.position.set(0, 0.115, 0.06);
+                capVisor.rotation.x = 0.22;
+
+                const capEmblem = new THREE.Mesh(new THREE.OctahedronGeometry(0.042, 0), goldMat);
+                capEmblem.position.set(0, 0.17, 0.21);
+                visitorHeadGroup.add(capCrown, capBand, capVisor, capEmblem);
+
+                // Shoulder Epaulettes & Gold Chest Badge
+                const epLeft = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.022, 0.06), goldMat);
+                epLeft.position.set(-0.18, 1.35, 0);
+                const epRight = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.022, 0.06), goldMat);
+                epRight.position.set(0.18, 1.35, 0);
+                const chestBadge = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.026, 0.015, 6), goldMat);
+                chestBadge.rotation.x = Math.PI / 2;
+                chestBadge.position.set(-0.11, 1.18, 0.175);
+                visitorGroup.add(epLeft, epRight, chestBadge);
+
+                // Holding Fake Arrest Warrant Document
+                const docBoard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.02), darkLeatherMat);
+                docBoard.position.set(0.22, 0.96, 0.38);
+                docBoard.rotation.set(-0.25, -0.2, 0);
+                const docPaper = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.24), new THREE.MeshBasicMaterial({ color: 0xfef2f2 }));
+                docPaper.position.set(0.22, 0.96, 0.392);
+                docPaper.rotation.set(-0.25, -0.2, 0);
+                visitorGroup.add(docBoard, docPaper);
+
+                // Hidden UV Fake Badge Ring
+                fakeBadgeUVMesh = new THREE.Mesh(
+                    new THREE.RingGeometry(0.036, 0.056, 6),
+                    new THREE.MeshBasicMaterial({ color: 0xff0055, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+                );
+                fakeBadgeUVMesh.position.set(-0.11, 1.18, 0.188);
+                visitorGroup.add(fakeBadgeUVMesh);
+
+            } else if (appearance.role === 'influencer') {
+                // Flashy Influencer Jacket + Glowing Phone/Tablet
+                const collar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.035, 8, 14), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+                collar.position.set(0, 1.34, 0.02);
+                collar.rotation.x = Math.PI * 0.45;
+                visitorGroup.add(collar);
+
+                const phoneFrame = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.28, 0.02), darkLeatherMat);
+                phoneFrame.position.set(0.22, 0.96, 0.38);
+                phoneFrame.rotation.set(-0.25, -0.2, 0);
+                const glowingScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.24), new THREE.MeshBasicMaterial({ color: 0xf472b6 }));
+                glowingScreen.position.set(0.22, 0.96, 0.392);
+                glowingScreen.rotation.set(-0.25, -0.2, 0);
+                visitorGroup.add(phoneFrame, glowingScreen);
+
+            } else if (appearance.role === 'it') {
+                // Shirt, Tie & Lanyard Badge
+                const tie = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.32, 0.022), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+                tie.position.set(0, 1.14, 0.175);
+                const lanyard = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.008, 6, 16, Math.PI), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+                lanyard.position.set(0, 1.32, 0.16);
+                lanyard.rotation.z = Math.PI;
+                const idCard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.11, 0.01), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+                idCard.position.set(0, 1.15, 0.185);
+                visitorGroup.add(tie, lanyard, idCard);
+
+            } else if (appearance.role === 'suit') {
+                // Formal CEO / Executive Suit
+                const whiteShirtV = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.02), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+                whiteShirtV.position.set(0, 1.16, 0.165);
+                const tie = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.32, 0.025), new THREE.MeshStandardMaterial({ color: 0xb91c1c }));
+                tie.position.set(0, 1.14, 0.175);
+                visitorGroup.add(whiteShirtV, tie);
+
+            } else if (appearance.role === 'hacker') {
+                // Hoodie + Glowing Suspicious USB/Package
+                const hood = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.05, 8, 14), shirtMat);
+                hood.position.set(0, 1.36, -0.04);
+                hood.rotation.x = Math.PI * 0.38;
+                const usbStick = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.22), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+                usbStick.position.set(0.22, 0.92, 0.38);
+                visitorGroup.add(hood, usbStick);
+            }
+
+            if (appearance.role !== 'police') {
+                const hair = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.215, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58),
+                    new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 })
+                );
+                hair.position.set(0, 0.02, -0.01);
+                hair.scale.set(0.94, 1.08, 0.98);
+                visitorHeadGroup.add(hair);
+            }
+
+            // Hidden UV Anomaly 1: AI Deepfake Wireframe Overlay
+            if (appearance.isDeepfake) {
+                const wireGeo = new THREE.IcosahedronGeometry(0.225, 1);
+                const wireMat = new THREE.MeshBasicMaterial({
+                    color: 0xff0055,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.0
+                });
+                deepfakeWireframeMesh = new THREE.Mesh(wireGeo, wireMat);
+                deepfakeWireframeMesh.scale.copy(head.scale);
+                visitorHeadGroup.add(deepfakeWireframeMesh);
+            }
+
+            // Hidden UV Anomaly 2: Malware Aura
+            if (appearance.hasMalwareAura) {
+                const auraGeo = new THREE.CylinderGeometry(0.36, 0.42, 1.75, 12, 1, true);
+                const auraMat = new THREE.MeshBasicMaterial({
+                    color: 0xa855f7,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.0
+                });
+                malwareAuraMesh = new THREE.Mesh(auraGeo, auraMat);
+                malwareAuraMesh.position.y = 0.95;
+                visitorGroup.add(malwareAuraMesh);
+            }
+        }
+
+        // ============================================================================
+        // 7. INTERROGATION & 5-PAGE HANDBOOK CONTROLLERS
+        // ============================================================================
+        function handleInterrogate(qIndex) {
+            if (gameState.phase !== 'PLAYING') return;
+            if (gameState.questionsRemaining <= 0 || gameState.askedQuestions.has(qIndex)) return;
+
+            const encounter = gameState.shiftQueue[gameState.currentIndex];
+            const replyObj = encounter.replies[qIndex];
+
+            gameState.questionsRemaining--;
+            gameState.askedQuestions.add(qIndex);
+            gameState.visitorTalkTimer = 1.4;
+
+            if (replyObj.suspicious) {
+                gameState.visitorMood = 'agitated';
+                sfx.playVoiceBlip(true);
+            } else {
+                gameState.visitorMood = 'calm';
+                sfx.playVoiceBlip(false);
+            }
+
+            const badge = document.getElementById('questions-left-badge');
+            badge.textContent = `ซักถามได้: ${gameState.questionsRemaining}/3 ครั้ง`;
+            if (gameState.questionsRemaining === 0) {
+                badge.className = 'text-[11px] font-mono-code px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40';
+            }
+
+            const replyBox = document.getElementById('interrogation-reply-box');
+            const replyLabel = document.getElementById('reply-label');
+            const replyText = document.getElementById('interrogation-reply-text');
+
+            replyBox.classList.remove('hidden');
+            replyLabel.textContent = `คำตอบต่อคำถามข้อที่ [${qIndex + 1}]:`;
+            replyText.textContent = `"${replyObj.text}"`;
+            replyText.className = replyObj.suspicious
+                ? 'text-xs sm:text-[13px] text-rose-200 leading-relaxed mt-0.5 font-medium'
+                : 'text-xs sm:text-[13px] text-emerald-200 leading-relaxed mt-0.5';
+
+            document.querySelectorAll('.interrogate-btn').forEach(btn => {
+                const idx = Number(btn.dataset.q);
+                if (gameState.askedQuestions.has(idx) || gameState.questionsRemaining <= 0) {
+                    btn.disabled = true;
+                }
+            });
+        }
+
+        function renderHandbookPage(pageIndex) {
+            gameState.manualPage = pageIndex;
+            const page = HANDBOOK_PAGES[pageIndex];
+            const container = document.getElementById('manual-page-content');
+
+            container.innerHTML = `
+                <div class="text-base font-bold text-amber-300 border-b border-slate-800 pb-2">
+                    ${page.title}
+                </div>
+                <div class="space-y-3">
+                    ${page.items.map(item => `
+                        <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-1.5">
+                            <div class="font-bold text-xs font-mono-code ${item.color}">${item.badge}</div>
+                            <p class="text-slate-200 text-xs sm:text-sm leading-relaxed">${item.text}</p>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+
+            document.getElementById('manual-page-indicator').textContent = `หน้า ${pageIndex + 1} / ${HANDBOOK_PAGES.length}`;
+            document.querySelectorAll('.manual-tab-btn').forEach(btn => {
+                const idx = Number(btn.dataset.page);
+                btn.className = idx === pageIndex
+                    ? 'manual-tab-btn py-2 px-1 rounded-xl bg-amber-500 text-slate-950 font-bold transition cursor-pointer'
+                    : 'manual-tab-btn py-2 px-1 rounded-xl bg-slate-900 text-slate-300 hover:bg-slate-800 transition cursor-pointer';
+            });
+        }
+
+        // ============================================================================
+        // 8. CAMERA CONTROLS & INPUT EVENTS
+        // ============================================================================
+        const cameraPresets = {
+            window: { pos: new THREE.Vector3(-0.12, 1.56, 2.25), lookAt: new THREE.Vector3(-0.08, 1.48, -0.8) },
+            manual: { pos: new THREE.Vector3(-0.95, 1.52, 1.85), lookAt: new THREE.Vector3(-1.15, 0.94, 1.25) },
+            monitor: { pos: new THREE.Vector3(0.55, 1.48, 2.02), lookAt: new THREE.Vector3(0.58, 1.12, 1.08) }
+        };
+
+        let mouseParallax = { x: 0, y: 0 };
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+
+        window.addEventListener('mousemove', (e) => {
+            mouseParallax.x = (e.clientX / window.innerWidth - 0.5) * 2;
+            mouseParallax.y = (e.clientY / window.innerHeight - 0.5) * 2;
+
+            if (gameState.phase !== 'PLAYING') return;
+
+            pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(pointer, camera);
+            const hits = raycaster.intersectObjects(interactiveMeshes);
+
+            const hintText = document.getElementById('hint-text');
+            if (hits.length > 0 && hits[0].object.userData.label) {
+                document.body.style.cursor = 'pointer';
+                hintText.textContent = hits[0].object.userData.label;
+            } else {
+                document.body.style.cursor = 'crosshair';
+                hintText.textContent = 'ซักถามผู้มาเยือน เช็กจอ CRT ส่องไฟ UV [D] และเทียบคู่มือ [A] ก่อนตัดสินใจ';
+            }
+        });
+
+        window.addEventListener('click', (e) => {
+            if (gameState.phase !== 'PLAYING') return;
+            if (e.target.closest('button') || e.target.closest('.glass-panel')) return;
+
+            pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(pointer, camera);
+            const hits = raycaster.intersectObjects(interactiveMeshes);
+
+            if (hits.length > 0) {
+                const action = hits[0].object.userData.action;
+                sfx.playClick(700);
+                if (action === 'OPEN_MANUAL') openManualModal();
+                if (action === 'FOCUS_MONITOR') setCameraView('monitor');
+                if (action === 'DECIDE_ALLOW') handleDecision(true);
+                if (action === 'DECIDE_BLOCK') handleDecision(false);
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (gameState.phase !== 'PLAYING') return;
+            const key = e.key.toLowerCase();
+            if (key === 'a' || e.key === 'ArrowLeft') {
+                setCameraView('manual');
+                openManualModal();
+            } else if (key === 'w' || e.key === 'ArrowUp') {
+                closeManualModal();
+                setCameraView('window');
+            } else if (key === 's' || e.key === 'ArrowDown') {
+                closeManualModal();
+                setCameraView('monitor');
+            } else if (key === 'd' || e.key === 'ArrowRight') {
+                toggleUVScanner();
+            } else if (key === '1') {
+                handleInterrogate(0);
+            } else if (key === '2') {
+                handleInterrogate(1);
+            } else if (key === '3') {
+                handleInterrogate(2);
+            }
+        });
+
+        function setCameraView(viewName) {
+            gameState.cameraTarget = viewName;
+            sfx.playClick(520);
+            document.querySelectorAll('.cam-btn').forEach(btn => {
+                if (btn.dataset.cam === viewName) {
+                    btn.classList.add('ring-2', 'ring-sky-400');
+                } else {
+                    btn.classList.remove('ring-2', 'ring-sky-400');
+                }
+            });
+        }
+
+        function toggleUVScanner() {
+            gameState.uvActive = !gameState.uvActive;
+            sfx.playUVToggle(gameState.uvActive);
+            uvLight.intensity = gameState.uvActive ? 4.8 : 0;
+
+            const label = document.getElementById('uv-status-label');
+            const btn = document.getElementById('btn-uv-scan');
+            if (gameState.uvActive) {
+                label.textContent = 'เปิด (ON)';
+                btn.classList.add('bg-indigo-600', 'text-white', 'shadow-lg', 'shadow-indigo-500/40');
+            } else {
+                label.textContent = 'ปิด';
+                btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-lg', 'shadow-indigo-500/40');
+            }
+
+            const current = gameState.shiftQueue[gameState.currentIndex];
+            updateCRTScreen(current, gameState.uvActive);
+        }
+
+        // ============================================================================
+        // 9. CORE GAMEPLAY LOOP & DECISION EVALUATION
+        // ============================================================================
+        let timerInterval = null;
+
+        function startGame() {
+            sfx.init();
+            sfx.startAmbientHum();
+            sfx.playClick(800);
+
+            gameState.shiftQueue = encounterGenerator.generateShift(7);
+            gameState.currentIndex = 0;
+            gameState.score = 0;
+            gameState.integrity = 3;
+            gameState.uvActive = false;
+            uvLight.intensity = 0;
+
+            document.getElementById('uv-status-label').textContent = 'ปิด';
+            document.getElementById('btn-uv-scan').classList.remove('bg-indigo-600', 'text-white');
+            document.getElementById('crt-overlay').classList.remove('crt-danger-pulse');
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.remove('flex');
+            document.getElementById('hud-bar').classList.remove('hidden');
+            document.getElementById('bottom-controls').classList.remove('hidden');
+            document.getElementById('interrogation-panel').classList.remove('hidden');
+            document.getElementById('crt-side-panel').classList.remove('hidden');
+
+            renderHandbookPage(0);
+            updateHUD();
+            loadCurrentVisitor();
+        }
+
+        function loadCurrentVisitor() {
+            gameState.phase = 'PLAYING';
+            gameState.shutterClosed = false;
+            gameState.questionsRemaining = 3;
+            gameState.askedQuestions.clear();
+            gameState.visitorMood = 'neutral';
+            gameState.visitorTalkTimer = 1.1;
+
+            const encounter = gameState.shiftQueue[gameState.currentIndex];
+            gameState.timeLeft = encounter.timeLimit;
+            gameState.maxTime = encounter.timeLimit;
+
+            setCameraView('window');
+            buildVisitorModel(encounter.appearance);
+            visitorGroup.position.set(0, 0, -4.2);
+            updateCRTScreen(encounter, gameState.uvActive);
+
+            // Populate Floating Packet Metadata Card
+            document.getElementById('crt-wave-tag').textContent = `CASE #${encounter.wave}`;
+            document.getElementById('meta-sender').textContent = `${encounter.sender} (${encounter.claimedRole})`;
+            document.getElementById('meta-domain').textContent = encounter.domain;
+            document.getElementById('meta-file').textContent = encounter.file;
+
+            // Populate Interrogation Panel
+            document.getElementById('speaker-name-tag').textContent = `${encounter.sender}:`;
+            document.getElementById('visitor-dialogue-text').textContent = `"${encounter.initialDialogue}"`;
+            document.getElementById('interrogation-reply-box').classList.add('hidden');
+
+            encounter.questions.forEach((qText, idx) => {
+                document.getElementById(`q-text-${idx}`).textContent = `"${qText}"`;
+            });
+
+            const badge = document.getElementById('questions-left-badge');
+            badge.textContent = 'ซักถามได้: 3/3 ครั้ง';
+            badge.className = 'text-[11px] font-mono-code px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30';
+
+            document.querySelectorAll('.interrogate-btn').forEach(btn => {
+                btn.disabled = false;
+            });
+
+            updateHUD();
+            startCaseTimer();
+
+            setTimeout(() => { if (gameState.phase === 'PLAYING') sfx.playFootstep(); }, 250);
+            setTimeout(() => { if (gameState.phase === 'PLAYING') sfx.playFootstep(); }, 650);
+            setTimeout(() => { if (gameState.phase === 'PLAYING') sfx.playVoiceBlip(false); }, 1050);
+        }
+
+        function startCaseTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (gameState.phase !== 'PLAYING') {
+                    clearInterval(timerInterval);
+                    return;
+                }
+                gameState.timeLeft--;
+                updateTimerDisplay();
+
+                if (gameState.timeLeft <= 10 && gameState.timeLeft > 0) {
+                    sfx.playHeartbeat();
+                }
+
+                if (gameState.timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeoutFailure();
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const el = document.getElementById('timer-display');
+            el.textContent = `${gameState.timeLeft}s`;
+            el.className = gameState.timeLeft <= 10
+                ? 'text-xs sm:text-sm font-bold font-mono-code glitch-active'
+                : 'text-xs sm:text-sm font-bold text-amber-300 font-mono-code';
+        }
+
+        function handleTimeoutFailure() {
+            if (gameState.phase !== 'PLAYING') return;
+            gameState.phase = 'DEBRIEF';
+            gameState.shutterClosed = true;
+            sfx.playShutterSlam();
+            gameState.integrity = Math.max(0, gameState.integrity - 1);
+            sfx.playAlarm();
+            closeManualModal();
+            updateHUD();
+
+            const encounter = gameState.shiftQueue[gameState.currentIndex];
+            setTimeout(() => {
+                showDebriefModal(false, null, encounter, true);
+            }, 420);
+        }
+
+        function handleDecision(playerAllowed) {
+            if (gameState.phase !== 'PLAYING') return;
+            clearInterval(timerInterval);
+            closeManualModal();
+
+            gameState.phase = 'DEBRIEF';
+            gameState.shutterClosed = true;
+            sfx.playShutterSlam();
+
+            if (playerAllowed) {
+                gameState.buttonPressAnim.allow = 1;
+            } else {
+                gameState.buttonPressAnim.block = 1;
+            }
+
+            const encounter = gameState.shiftQueue[gameState.currentIndex];
+            const isCorrect = (playerAllowed === encounter.isSafe);
+
+            if (isCorrect) {
+                const timeBonus = Math.min(50, gameState.timeLeft);
+                gameState.score += (100 + timeBonus);
+                sfx.playSuccess();
+            } else {
+                gameState.integrity = Math.max(0, gameState.integrity - 1);
+                sfx.playAlarm();
+            }
+
+            updateHUD();
+
+            setTimeout(() => {
+                showDebriefModal(isCorrect, playerAllowed, encounter, false);
+            }, 420);
+        }
+
+        function showDebriefModal(isCorrect, playerAllowed, encounter, isTimeout) {
+            const modal = document.getElementById('debrief-modal');
+            const card = document.getElementById('debrief-card');
+            const icon = document.getElementById('debrief-icon');
+            const badge = document.getElementById('debrief-badge');
+            const title = document.getElementById('debrief-title');
+            const explanation = document.getElementById('debrief-explanation');
+            const bestPractice = document.getElementById('debrief-best-practice');
+            const nextBtn = document.getElementById('btn-next-visitor');
+
+            if (isCorrect) {
+                card.className = 'glass-panel max-w-xl w-full p-6 rounded-3xl border-2 border-emerald-500/70 space-y-4';
+                icon.className = 'w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl font-bold shrink-0';
+                icon.textContent = '✓';
+                badge.className = 'text-xs font-mono-code uppercase tracking-wider font-bold text-emerald-400';
+                badge.textContent = playerAllowed ? 'VERIFIED & ALLOWED' : 'THREAT BLOCKED';
+                title.textContent = playerAllowed ? 'อนุญาตถูกต้อง! ผู้ใช้งานปลอดภัย' : `บล็อกสำเร็จ! ป้องกัน ${encounter.threatType}`;
+            } else {
+                card.className = 'glass-panel max-w-xl w-full p-6 rounded-3xl border-2 border-rose-500/70 space-y-4';
+                icon.className = 'w-12 h-12 rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center text-2xl font-bold shrink-0';
+                icon.textContent = '!';
+                badge.className = 'text-xs font-mono-code uppercase tracking-wider font-bold text-rose-400';
+                badge.textContent = isTimeout ? 'TIMEOUT BREACH (-1 INTEGRITY)' : 'SECURITY BREACH (-1 INTEGRITY)';
+                if (isTimeout) {
+                    title.textContent = 'หมดเวลาตัดสินใจ! ระบบถูกแทรกแซง';
+                } else {
+                    title.textContent = playerAllowed
+                        ? `พลาดท่า! คุณปล่อย ${encounter.threatType} เข้าระบบ`
+                        : 'บล็อกผิดพลาด! นี่คือผู้ใช้งานที่ปลอดภัย';
+                }
+            }
+
+            explanation.textContent = encounter.explanation;
+            bestPractice.textContent = encounter.bestPractice;
+
+            nextBtn.textContent = (gameState.integrity <= 0 || gameState.currentIndex >= gameState.shiftQueue.length - 1)
+                ? 'ดูสรุปผลการปฏิบัติงาน →'
+                : 'เรียกผู้มาเยือนรายถัดไป →';
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function advanceNextStep() {
+            sfx.playClick(600);
+            const modal = document.getElementById('debrief-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+
+            if (gameState.integrity <= 0 || gameState.currentIndex >= gameState.shiftQueue.length - 1) {
+                showGameOver();
+            } else {
+                gameState.currentIndex++;
+                loadCurrentVisitor();
+            }
+        }
+
+        function showGameOver() {
+            gameState.phase = 'GAMEOVER';
+            clearInterval(timerInterval);
+            document.getElementById('hud-bar').classList.add('hidden');
+            document.getElementById('bottom-controls').classList.add('hidden');
+            document.getElementById('interrogation-panel').classList.add('hidden');
+            document.getElementById('crt-side-panel').classList.add('hidden');
+
+            const screen = document.getElementById('gameover-screen');
+            const badge = document.getElementById('gameover-badge');
+            const title = document.getElementById('gameover-title');
+            const rank = document.getElementById('gameover-rank');
+            const summary = document.getElementById('gameover-summary');
+
+            document.getElementById('final-score').textContent = gameState.score;
+            document.getElementById('final-integrity').textContent = `${gameState.integrity} / ${gameState.maxIntegrity}`;
+
+            if (gameState.integrity <= 0) {
+                badge.textContent = 'SYSTEM COMPROMISED';
+                badge.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-mono-code font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+                title.textContent = 'ระบบถูกเจาะสำเร็จ! (Game Over)';
+                rank.textContent = 'ระดับ: ผู้เฝ้าประตูฝึกหัด (ต้องฝึกสังเกตเพิ่ม)';
+                summary.textContent = 'มิจฉาชีพเจาะผ่านแนวป้องกันได้สำเร็จ อย่าลืมใช้คำถามซักไซ้ ตรวจโดเมนบนจอ CRT เปิดคู่มือ 5 หมวด และส่องไฟ UV ทุกครั้ง!';
+            } else if (gameState.score >= 850) {
+                badge.textContent = 'ELITE CYBER GUARDIAN';
+                badge.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-mono-code font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                title.textContent = 'ยอดเยี่ยม! ปกป้องระบบได้สมบูรณ์แบบ';
+                rank.textContent = 'ระดับ: สุดยอดผู้เชี่ยวชาญ Cybersecurity';
+                summary.textContent = 'คุณรู้เท่าทันกลโกงออนไลน์ทุกรูปแบบ ทั้งตำรวจปลอมหลอกโอนเงิน แชร์ลิงก์รับเงิน Phishing มัลแวร์ และ AI Deepfake ได้อย่างเฉียบขาด!';
+            } else {
+                badge.textContent = 'SHIFT COMPLETED';
+                badge.className = 'inline-block px-3.5 py-1 rounded-full text-xs font-mono-code font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                title.textContent = 'ผ่านพ้นกะดึกไปได้!';
+                rank.textContent = 'ระดับ: เจ้าหน้าที่รักษาความปลอดภัยระดับกลาง';
+                summary.textContent = 'คุณประคองระบบจนจบกะได้สำเร็จ ลองเล่นอีกครั้งเพื่อฝึกความแม่นยำและทำคะแนนให้สูงขึ้น!';
+            }
+
+            screen.classList.remove('hidden');
+            screen.classList.add('flex');
+        }
+
+        function updateHUD() {
+            const heartsContainer = document.getElementById('integrity-hearts');
+            heartsContainer.innerHTML = '';
+            for (let i = 0; i < gameState.maxIntegrity; i++) {
+                const span = document.createElement('span');
+                span.textContent = i < gameState.integrity ? '🛡️' : '💔';
+                span.className = i < gameState.integrity ? 'opacity-100' : 'opacity-35 grayscale';
+                heartsContainer.appendChild(span);
+            }
+
+            if (gameState.integrity === 1) {
+                document.getElementById('crt-overlay').classList.add('crt-danger-pulse');
+            } else {
+                document.getElementById('crt-overlay').classList.remove('crt-danger-pulse');
+            }
+
+            document.getElementById('shift-counter').textContent = `${gameState.currentIndex + 1} / ${gameState.shiftQueue.length}`;
+            document.getElementById('score-display').textContent = gameState.score;
+            updateTimerDisplay();
+        }
+
+        function openManualModal() {
+            sfx.playClick(650);
+            const modal = document.getElementById('manual-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeManualModal() {
+            const modal = document.getElementById('manual-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Bind UI Controls
+        document.getElementById('btn-start-game').addEventListener('click', startGame);
+        document.getElementById('btn-restart-game').addEventListener('click', startGame);
+        document.getElementById('btn-next-visitor').addEventListener('click', advanceNextStep);
+        document.getElementById('btn-open-manual').addEventListener('click', openManualModal);
+        document.getElementById('btn-close-manual').addEventListener('click', closeManualModal);
+        document.getElementById('btn-close-manual-bottom').addEventListener('click', closeManualModal);
+        document.getElementById('btn-uv-scan').addEventListener('click', toggleUVScanner);
+        document.getElementById('hud-btn-allow').addEventListener('click', () => handleDecision(true));
+        document.getElementById('hud-btn-block').addEventListener('click', () => handleDecision(false));
+
+        document.querySelectorAll('.interrogate-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                handleInterrogate(Number(btn.dataset.q));
+            });
+        });
+
+        document.querySelectorAll('.manual-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                sfx.playClick(580);
+                renderHandbookPage(Number(btn.dataset.page));
+            });
+        });
+
+        document.getElementById('btn-manual-prev').addEventListener('click', () => {
+            sfx.playClick(540);
+            const prev = (gameState.manualPage - 1 + HANDBOOK_PAGES.length) % HANDBOOK_PAGES.length;
+            renderHandbookPage(prev);
+        });
+
+        document.getElementById('btn-manual-next').addEventListener('click', () => {
+            sfx.playClick(540);
+            const next = (gameState.manualPage + 1) % HANDBOOK_PAGES.length;
+            renderHandbookPage(next);
+        });
+
+        document.getElementById('btn-toggle-audio').addEventListener('click', (e) => {
+            const isMuted = sfx.toggleMute();
+            e.currentTarget.textContent = isMuted ? '🔇' : '🔊';
+        });
+
+        document.querySelectorAll('.cam-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const cam = btn.dataset.cam;
+                setCameraView(cam);
+                if (cam === 'manual') openManualModal();
+            });
+        });
+
+        // ============================================================================
+        // 10. MAIN 3D ANIMATION LOOP
+        // ============================================================================
+        const clock = new THREE.Clock();
+        const currentCamPos = new THREE.Vector3(-0.12, 1.56, 2.25);
+        const currentLookAt = new THREE.Vector3(-0.08, 1.48, -0.8);
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.1);
+            const elapsed = clock.getElapsedTime();
+
+            // 1. Smooth Camera Interpolation + Subtle Parallax
+            const preset = cameraPresets[gameState.cameraTarget] || cameraPresets.window;
+            const targetPos = preset.pos.clone();
+            targetPos.x += mouseParallax.x * 0.08;
+            targetPos.y -= mouseParallax.y * 0.05;
+
+            currentCamPos.lerp(targetPos, dt * 6);
+            currentLookAt.lerp(preset.lookAt, dt * 6);
+            camera.position.copy(currentCamPos);
+            camera.lookAt(currentLookAt);
+
+            // 2. Visitor Walk-up, Talking & Mood Animations
+            if (gameState.phase === 'PLAYING') {
+                const targetZ = -0.95;
+                if (visitorGroup.position.z < targetZ) {
+                    visitorGroup.position.z += dt * 2.2;
+                    visitorGroup.position.y = Math.abs(Math.sin(elapsed * 10)) * 0.035;
+                } else {
+                    visitorGroup.position.z = targetZ;
+
+                    if (gameState.visitorMood === 'agitated') {
+                        visitorGroup.position.y = Math.sin(elapsed * 7) * 0.015;
+                        visitorGroup.rotation.z = Math.sin(elapsed * 9) * 0.04;
+                        if (visitorHeadGroup) {
+                            visitorHeadGroup.rotation.y = Math.sin(elapsed * 14) * 0.14;
+                        }
+                    } else {
+                        visitorGroup.position.y = Math.sin(elapsed * 2.2) * 0.012;
+                        visitorGroup.rotation.z = Math.sin(elapsed * 1.4) * 0.02;
+                        if (visitorHeadGroup) {
+                            visitorHeadGroup.rotation.y = Math.sin(elapsed * 1.1) * 0.05;
+                            visitorHeadGroup.rotation.x = gameState.visitorMood === 'calm' ? Math.sin(elapsed * 4) * 0.04 : 0;
+                        }
+                    }
+                }
+
+                if (gameState.visitorTalkTimer > 0) {
+                    gameState.visitorTalkTimer -= dt;
+                    if (visitorMouthMesh) {
+                        visitorMouthMesh.scale.y = 1 + Math.abs(Math.sin(elapsed * 26)) * 2.4;
+                    }
+                } else if (visitorMouthMesh) {
+                    visitorMouthMesh.scale.y = 1;
+                }
+            }
+
+            // 3. Metal Security Shutter Animation
+            const targetShutterY = gameState.shutterClosed ? 1.62 : 2.95;
+            securityShutter.position.y = THREE.MathUtils.lerp(securityShutter.position.y, targetShutterY, dt * 14);
+
+            // 4. UV Scanner Reveal Effects
+            if (deepfakeWireframeMesh) {
+                const targetOpacity = gameState.uvActive ? (0.62 + Math.sin(elapsed * 18) * 0.25) : 0;
+                deepfakeWireframeMesh.material.opacity = THREE.MathUtils.lerp(
+                    deepfakeWireframeMesh.material.opacity,
+                    targetOpacity,
+                    dt * 10
+                );
+                if (gameState.uvActive) {
+                    deepfakeWireframeMesh.rotation.y = Math.sin(elapsed * 12) * 0.09;
+                }
+            }
+
+            if (malwareAuraMesh) {
+                const targetAura = gameState.uvActive ? (0.48 + Math.sin(elapsed * 10) * 0.2) : 0;
+                malwareAuraMesh.material.opacity = THREE.MathUtils.lerp(
+                    malwareAuraMesh.material.opacity,
+                    targetAura,
+                    dt * 10
+                );
+                malwareAuraMesh.rotation.y += dt * 1.5;
+            }
+
+            if (fakeBadgeUVMesh) {
+                const targetBadge = gameState.uvActive ? (0.85 + Math.sin(elapsed * 20) * 0.15) : 0;
+                fakeBadgeUVMesh.material.opacity = THREE.MathUtils.lerp(
+                    fakeBadgeUVMesh.material.opacity,
+                    targetBadge,
+                    dt * 10
+                );
+                fakeBadgeUVMesh.rotation.z += dt * 3;
+            }
+
+            // 5. Console Button Recovery
+            if (gameState.buttonPressAnim.allow > 0) {
+                gameState.buttonPressAnim.allow = Math.max(0, gameState.buttonPressAnim.allow - dt * 4);
+            }
+            if (gameState.buttonPressAnim.block > 0) {
+                gameState.buttonPressAnim.block = Math.max(0, gameState.buttonPressAnim.block - dt * 4);
+            }
+            allowBtnMesh.position.y = 1.02 - Math.sin(gameState.buttonPressAnim.allow * Math.PI) * 0.03;
+            blockBtnMesh.position.y = 1.02 - Math.sin(gameState.buttonPressAnim.block * Math.PI) * 0.03;
+
+            // 6. Corridor Overhead Light Flicker
+            const flickerFreq = gameState.integrity === 1 ? 28 : 17;
+            const flickerChance = gameState.integrity === 1 ? 0.94 : 0.985;
+            corridorLight.intensity = 1.65 + Math.sin(elapsed * flickerFreq) * 0.08 + (Math.random() > flickerChance ? -0.75 : 0);
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        window.onload = function () {
+            updateCRTScreen(null, false);
+            animate();
+        };
+    </script>
+</body>
+</html>
